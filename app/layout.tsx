@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'HUB Upscale',
+  title: 'HUB HBR',
   description: 'Plataforma interna de gestão de clientes',
 }
 

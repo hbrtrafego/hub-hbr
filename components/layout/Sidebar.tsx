@@ -38,7 +38,7 @@ export default function Sidebar() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
           </div>
-          <span className="font-semibold text-white text-[15px]">HUB Upscale</span>
+          <span className="font-semibold text-white text-[15px]">HUB HBR</span>
         </Link>
       </div>
 
@@ -66,7 +66,7 @@ export default function Sidebar() {
       {/* Footer placeholder */}
       <div className="px-3 py-3 border-t border-sidebar-border">
         <div className="px-2 py-1">
-          <p className="text-xs text-gray-600">v1.0 — Upscale Agency</p>
+          <p className="text-xs text-gray-600">v1.0 — HBR Agency</p>
         </div>
       </div>
     </aside>
