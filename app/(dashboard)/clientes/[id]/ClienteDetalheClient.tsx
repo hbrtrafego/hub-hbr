@@ -112,7 +112,15 @@ export default function ClienteDetalheClient({ cliente, interacoes, profiles, cu
               )}
             </div>
 
-            <div className="flex gap-2 mt-4 pt-4 border-t border-gray-100">
+            <Link
+              href={`/clientes/${cliente.id}/dashboards`}
+              className="flex items-center justify-center gap-2 w-full mt-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium rounded-lg transition"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              Dashboards
+            </Link>
+
+            <div className="flex gap-2 mt-2 pt-3 border-t border-gray-100">
               <button
                 onClick={() => setShowEditForm(true)}
                 className="flex-1 py-1.5 px-3 text-xs font-medium border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition"
