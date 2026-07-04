@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -8,7 +8,7 @@ import StatusBadge from '@/components/clientes/StatusBadge'
 import ClienteForm from '@/components/clientes/ClienteForm'
 import InteracaoItem from '@/components/interacoes/InteracaoItem'
 import InteracaoForm from '@/components/interacoes/InteracaoForm'
-import type { Cliente, Interacao, Profile } from '@/types/database'
+import type { Cliente, Interacao, InteracaoStatus, Profile } from '@/types/database'
 
 const plataformaColors: Record<string, string> = {
   'Meta Ads': 'bg-blue-100 text-blue-700',
@@ -33,12 +33,39 @@ interface Props {
   currentUserId: string
 }
 
-export default function ClienteDetalheClient({ cliente, interacoes, profiles, currentUserId }: Props) {
+export default function ClienteDetalheClient({ cliente, interacoes: initialInteracoes, profiles, currentUserId }: Props) {
   const router = useRouter()
   const supabase = createClient()
   const [showEditForm, setShowEditForm] = useState(false)
   const [showInteracaoForm, setShowInteracaoForm] = useState(false)
   const [deletando, setDeletando] = useState(false)
+  const [lista, setLista] = useState<Interacao[]>(initialInteracoes)
+  const [toastErro, setToastErro] = useState('')
+
+  const handleStatusChange = useCallback(async (id: string, novoStatus: InteracaoStatus) => {
+    const anterior = lista.find(i => i.id === id)
+    if (!anterior) return
+    // Atualização otimista
+    setLista(prev => prev.map(i => i.id === id ? { ...i, status: novoStatus } : i))
+    const { error } = await (supabase.from('interacoes') as any).update({ status: novoStatus }).eq('id', id)
+    if (error) {
+      setLista(prev => prev.map(i => i.id === id ? anterior : i))
+      setToastErro('Erro ao atualizar. Tente novamente.')
+      setTimeout(() => setToastErro(''), 3000)
+    }
+  }, [lista, supabase])
+
+  const handleDelete = useCallback(async (id: string) => {
+    const anterior = lista.find(i => i.id === id)
+    // Atualização otimista
+    setLista(prev => prev.filter(i => i.id !== id))
+    const { error } = await (supabase.from('interacoes') as any).delete().eq('id', id)
+    if (error) {
+      setLista(prev => anterior ? [anterior, ...prev.filter(i => i.id !== id)] : prev)
+      setToastErro('Erro ao excluir. Tente novamente.')
+      setTimeout(() => setToastErro(''), 3000)
+    }
+  }, [lista, supabase])
 
   async function handleDeleteCliente() {
     if (!confirm(`Excluir ${cliente.nome}? Esta ação não pode ser desfeita.`)) return
@@ -53,6 +80,9 @@ export default function ClienteDetalheClient({ cliente, interacoes, profiles, cu
     setShowInteracaoForm(false)
     router.refresh()
   }
+
+  // Sync lista when router.refresh() updates server props
+  // (handled via key on initialInteracoes in page.tsx, no extra action needed)
 
   return (
     <div className="px-6 py-6 max-w-5xl">
@@ -144,7 +174,7 @@ export default function ClienteDetalheClient({ cliente, interacoes, profiles, cu
             <div className="flex items-center justify-between mb-5">
               <h2 className="font-semibold text-gray-900">
                 Histórico de Interações
-                <span className="ml-2 text-sm font-normal text-gray-400">({interacoes.length})</span>
+                <span className="ml-2 text-sm font-normal text-gray-400">({lista.length})</span>
               </h2>
               <button
                 onClick={() => setShowInteracaoForm(true)}
@@ -157,7 +187,7 @@ export default function ClienteDetalheClient({ cliente, interacoes, profiles, cu
               </button>
             </div>
 
-            {interacoes.length === 0 ? (
+            {lista.length === 0 ? (
               <div className="text-center py-10">
                 <p className="text-sm text-gray-400">Nenhuma interação registrada.</p>
                 <button
@@ -169,9 +199,21 @@ export default function ClienteDetalheClient({ cliente, interacoes, profiles, cu
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
-                {interacoes.map(i => (
-                  <InteracaoItem key={i.id} interacao={i} />
+                {lista.map(i => (
+                  <InteracaoItem
+                    key={i.id}
+                    interacao={i}
+                    onStatusChange={handleStatusChange}
+                    onDelete={handleDelete}
+                  />
                 ))}
+              </div>
+            )}
+
+            {/* Toast de erro */}
+            {toastErro && (
+              <div className="fixed bottom-4 right-4 bg-red-600 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg z-50">
+                {toastErro}
               </div>
             )}
           </div>

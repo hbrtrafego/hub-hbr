@@ -1,5 +1,6 @@
 export type ClienteStatus = 'onboarding' | 'ativo' | 'risco' | 'encerrado'
 export type InteracaoTipo = 'reuniao' | 'call' | 'email' | 'whatsapp' | 'nota' | 'follow-up' | 'outro'
+export type InteracaoStatus = 'pendente' | 'concluida' | 'atrasada'
 
 export interface Profile {
   id: string
@@ -31,6 +32,7 @@ export interface Interacao {
   titulo: string
   descricao: string | null
   data: string
+  status: InteracaoStatus
   created_at: string
   autor?: Profile
 }
