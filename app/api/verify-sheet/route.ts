@@ -1,5 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+async function tryFetch(url: string): Promise<{ ok: boolean; text: string; status: number }> {
+  try {
+    const res = await fetch(url, { cache: 'no-store', redirect: 'follow' })
+    const text = await res.text()
+    return { ok: res.ok, text, status: res.status }
+  } catch {
+    return { ok: false, text: '', status: 0 }
+  }
+}
+
+function isHTML(text: string): boolean {
+  const t = text.trimStart()
+  return t.startsWith('<!DOCTYPE') || t.startsWith('<html') || t.startsWith('<HTML')
+}
+
+function parseColumns(text: string): string[] {
+  const firstLine = text.split('\n')[0]
+  return firstLine.split(',').map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean)
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const spreadsheetId = searchParams.get('spreadsheetId')
@@ -9,40 +29,42 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Preencha o Spreadsheet ID e o GID.' }, { status: 400 })
   }
 
-  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`
+  // Try both URL formats: pub (published to web) and export (shared as view)
+  const urlPub    = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/pub?output=csv&gid=${gid}`
+  const urlExport = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`
 
-  try {
-    const res = await fetch(url, { cache: 'no-store', redirect: 'follow' })
+  const [resPub, resExport] = await Promise.all([tryFetch(urlPub), tryFetch(urlExport)])
 
-    if (!res.ok) {
-      return NextResponse.json({
-        error: `HTTP ${res.status} — verifique se o ID está correto e a planilha está pública.`
-      }, { status: 404 })
-    }
-
-    const contentType = res.headers.get('content-type') ?? ''
-    const text = await res.text()
-
-    // Google redireciona para login quando a planilha não é pública — retorna HTML
-    if (contentType.includes('text/html') || text.trimStart().startsWith('<!DOCTYPE') || text.trimStart().startsWith('<html')) {
-      return NextResponse.json({
-        error: 'Planilha não está pública. Vá em Arquivo → Compartilhar → Publicar na web → selecione a aba → CSV → Publicar.'
-      }, { status: 403 })
-    }
-
-    if (!text.trim()) {
-      return NextResponse.json({ error: 'Planilha vazia ou GID incorreto.' }, { status: 404 })
-    }
-
-    const firstLine = text.split('\n')[0]
-    const columns = firstLine.split(',').map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean)
-
-    if (columns.length === 0) {
-      return NextResponse.json({ error: 'Não foi possível ler as colunas. Verifique o GID.' }, { status: 400 })
-    }
-
-    return NextResponse.json({ columns, ok: true })
-  } catch (err: any) {
-    return NextResponse.json({ error: `Erro de conexão: ${err.message}` }, { status: 500 })
+  // Pick whichever returned valid CSV
+  let csvText = ''
+  if (resPub.ok && !isHTML(resPub.text) && resPub.text.trim()) {
+    csvText = resPub.text
+  } else if (resExport.ok && !isHTML(resExport.text) && resExport.text.trim()) {
+    csvText = resExport.text
   }
+
+  if (csvText) {
+    const columns = parseColumns(csvText)
+    if (columns.length > 0) {
+      return NextResponse.json({ columns, ok: true })
+    }
+    return NextResponse.json({ error: 'Planilha acessível mas sem colunas. Verifique o GID.' }, { status: 400 })
+  }
+
+  // Diagnose the failure
+  if (resPub.status === 404 || resExport.status === 404) {
+    return NextResponse.json({
+      error: 'Planilha não encontrada (404). Verifique se o Spreadsheet ID está correto — é o trecho entre /d/ e /edit na URL.'
+    }, { status: 404 })
+  }
+
+  if (isHTML(resPub.text) || isHTML(resExport.text)) {
+    return NextResponse.json({
+      error: 'Acesso negado — a planilha não está pública. Vá em Arquivo → Compartilhar → Publicar na web → selecione a aba → CSV → Publicar.'
+    }, { status: 403 })
+  }
+
+  return NextResponse.json({
+    error: `Não foi possível acessar a planilha (pub: ${resPub.status}, export: ${resExport.status}). Verifique o ID e se a planilha está pública.`
+  }, { status: 400 })
 }
