@@ -1,7 +1,7 @@
--- Rodar no Supabase SQL Editor
+-- Rodar no Supabase SQL Editor (idempotente — pode rodar múltiplas vezes)
 
 -- Perfis de usuário
-CREATE TABLE profiles (
+CREATE TABLE IF NOT EXISTS profiles (
   id UUID REFERENCES auth.users(id) PRIMARY KEY,
   nome TEXT NOT NULL,
   cargo TEXT,
@@ -10,7 +10,7 @@ CREATE TABLE profiles (
 );
 
 -- Clientes da agência
-CREATE TABLE clientes (
+CREATE TABLE IF NOT EXISTS clientes (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   nome TEXT NOT NULL,
   nicho TEXT,
@@ -24,7 +24,7 @@ CREATE TABLE clientes (
 );
 
 -- Histórico de interações por cliente
-CREATE TABLE interacoes (
+CREATE TABLE IF NOT EXISTS interacoes (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   cliente_id UUID REFERENCES clientes(id) ON DELETE CASCADE,
   autor_id UUID REFERENCES profiles(id),
@@ -40,7 +40,12 @@ ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE clientes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE interacoes ENABLE ROW LEVEL SECURITY;
 
--- Políticas
+-- Políticas (recria sem erro)
+DROP POLICY IF EXISTS "auth users can read profiles" ON profiles;
+DROP POLICY IF EXISTS "auth users can update own profile" ON profiles;
+DROP POLICY IF EXISTS "auth users can read clientes" ON clientes;
+DROP POLICY IF EXISTS "auth users can read interacoes" ON interacoes;
+
 CREATE POLICY "auth users can read profiles" ON profiles FOR SELECT TO authenticated USING (true);
 CREATE POLICY "auth users can update own profile" ON profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
 CREATE POLICY "auth users can read clientes" ON clientes FOR ALL TO authenticated USING (true);
@@ -56,6 +61,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION handle_new_user();
