@@ -13,11 +13,12 @@ interface Props {
 export default function ConfiguracoesClient({ profile, email }: Props) {
   const router = useRouter()
   const supabase = createClient()
-  const [nome, setNome] = useState(profile?.nome ?? '')
+  const [nome, setNome]   = useState(profile?.nome  ?? '')
   const [cargo, setCargo] = useState(profile?.cargo ?? '')
+  const [area, setArea]   = useState(profile?.area  ?? 'Head')
   const [loading, setLoading] = useState(false)
   const [sucesso, setSucesso] = useState(false)
-  const [erro, setErro] = useState('')
+  const [erro, setErro]   = useState('')
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
@@ -26,63 +27,91 @@ export default function ConfiguracoesClient({ profile, email }: Props) {
     setSucesso(false)
     setErro('')
 
-    const { error } = await (supabase.from('profiles') as any) // eslint-disable-line
-      .update({ nome: nome.trim(), cargo: cargo.trim() || null })
-      .eq('id', profile?.id)
+    const profileId = profile?.id
+    if (!profileId) { setErro('Perfil não encontrado. Recarregue a página (F5).'); setLoading(false); return }
 
-    if (error) {
-      setErro('Erro ao salvar. Tente novamente.')
+    // Tentar salvar com area; se coluna não existir no banco, salvar sem ela
+    const { error: err1 } = await (supabase.from('profiles') as any)
+      .update({ nome: nome.trim(), cargo: cargo.trim() || null, area })
+      .eq('id', profileId)
+
+    if (err1) {
+      // Coluna 'area' pode não existir — fallback sem ela
+      const { error: err2 } = await (supabase.from('profiles') as any)
+        .update({ nome: nome.trim(), cargo: cargo.trim() || null })
+        .eq('id', profileId)
+
+      if (err2) {
+        setErro(`Erro: ${err2.message}`)
+        setLoading(false)
+        return
+      }
+      // Salvou sem area — avisar que SQL precisa ser rodado
+      setSucesso(true)
+      setErro('Nome e cargo salvos. Para salvar a Área, rode no Supabase: ALTER TABLE profiles ADD COLUMN IF NOT EXISTS area TEXT DEFAULT \'Head\';')
     } else {
       setSucesso(true)
-      router.refresh()
     }
+
+    router.refresh()
     setLoading(false)
   }
 
   return (
     <div className="px-6 py-6 max-w-xl">
-      <h1 className="text-xl font-semibold text-gray-900 mb-6">Configurações</h1>
+      <h1 className="text-xl font-semibold text-ink mb-6">Configurações</h1>
 
-      <div className="bg-white border border-gray-200 rounded-xl p-6">
-        <h2 className="font-medium text-gray-900 mb-4">Perfil</h2>
+      <div className="bg-card border border-edge rounded-xl p-6">
+        <h2 className="font-medium text-ink mb-4">Perfil</h2>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Email</label>
+            <label className="block text-xs font-medium text-dim mb-1">Email</label>
             <input
               value={email}
               disabled
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-400 bg-gray-50 cursor-not-allowed"
+              className="w-full px-3 py-2 border border-edge rounded-lg text-sm text-faint bg-canvas cursor-not-allowed"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Nome *</label>
+            <label className="block text-xs font-medium text-dim mb-1">Nome *</label>
             <input
               value={nome}
               onChange={e => setNome(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Cargo</label>
+            <label className="block text-xs font-medium text-dim mb-1">Cargo</label>
             <input
               value={cargo}
               onChange={e => setCargo(e.target.value)}
               placeholder="ex: Analista de Tráfego, Head, Sócio..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
+          <div>
+            <label className="block text-xs font-medium text-dim mb-1">Área / Time</label>
+            <select
+              value={area}
+              onChange={e => setArea(e.target.value)}
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent bg-card">
+              {['Head','Tráfego','Design','Social'].map(a => <option key={a}>{a}</option>)}
+            </select>
+            <p className="text-[11px] text-faint mt-1">Define qual equipe você pertence — filtra tarefas e destaques na Home.</p>
+          </div>
+
           {sucesso && (
-            <div className="px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-sm text-green-700">Perfil atualizado com sucesso!</p>
+            <div className="px-3 py-2 bg-green-500/10 border border-green-500/20 rounded-lg">
+              <p className="text-sm text-green-400">Perfil atualizado com sucesso!</p>
             </div>
           )}
 
           {erro && (
-            <p className="text-sm text-red-600">{erro}</p>
+            <p className="text-sm text-red-400">{erro}</p>
           )}
 
           <button

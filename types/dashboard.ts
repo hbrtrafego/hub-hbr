@@ -7,6 +7,9 @@ export interface Dashboard {
   created_at: string
   updated_at: string
   campanhas?: Campanha[]
+  config?: DashboardConfig | null
+  prompt_original?: string | null
+  gerado_por_ia?: boolean
 }
 
 export interface Campanha {
@@ -85,6 +88,56 @@ export interface DashboardAPIResponse {
   byAdset: GroupedMetrics[]
   byAd: GroupedMetrics[]
   objetivo: 'leads' | 'vendas'
+}
+
+// IA Dashboard types
+export interface VerticalConfig {
+  nome: string
+  slug: string
+  cor: string
+  meta: { gid: string } | null
+  google: { gids: string[] } | null
+}
+
+export interface LeadsConfig {
+  spreadsheetId?: string
+  gid: string
+  colunaVertical: string
+  mapeamentos: Array<{ substring: string; vertical: string }>
+}
+
+export interface DashboardConfig {
+  titulo: string
+  spreadsheetId: string
+  leads: LeadsConfig | null
+  verticais: VerticalConfig[]
+}
+
+export interface OverviewVertical {
+  nome: string
+  slug: string
+  cor: string
+  totals: Totals
+}
+
+export interface IADataOverview {
+  type: 'overview'
+  verticais: OverviewVertical[]
+}
+
+export interface IADataDetail {
+  type: 'detail'
+  rows: DailyRow[]
+  totals: Totals
+  byAdset: GroupedMetrics[]
+  byAd: GroupedMetrics[]
+  objetivo: 'leads'
+}
+
+export interface IADataLeads {
+  type: 'leads'
+  rows: Record<string, string>[]
+  total: number
 }
 
 export interface CampanhaFormData {

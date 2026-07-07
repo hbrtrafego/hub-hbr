@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { RECHARTS_TOOLTIP } from '@/components/ui/DarkTooltip'
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import type { DashboardAPIResponse, GroupedMetrics } from '@/types/dashboard'
 
@@ -15,9 +16,9 @@ function fmt(n: number | null, type: 'brl' | 'pct' | 'int' | 'dec' | 'x' = 'brl'
 
 function costColor(cpl: number | null): string {
   if (cpl === null || cpl <= 0) return ''
-  if (cpl < 25) return 'text-emerald-600'
+  if (cpl < 25) return 'text-emerald-400'
   if (cpl < 50) return 'text-yellow-600'
-  return 'text-red-600'
+  return 'text-red-400'
 }
 function costBadge(cpl: number | null): string {
   if (cpl === null || cpl <= 0) return ''
@@ -29,9 +30,9 @@ function costBadge(cpl: number | null): string {
 interface KPICardProps { label: string; value: string; cor: string }
 function KPICard({ label, value, cor }: KPICardProps) {
   return (
-    <div className="bg-white border border-gray-200 rounded-xl px-4 py-3" style={{ borderTop: `3px solid ${cor}` }}>
-      <p className="text-[11px] uppercase tracking-wide text-gray-400 font-medium mb-1">{label}</p>
-      <p className="text-2xl font-bold text-gray-900">{value}</p>
+    <div className="bg-card border border-edge rounded-xl px-4 py-3" style={{ borderTop: `3px solid ${cor}` }}>
+      <p className="text-[11px] uppercase tracking-wide text-faint font-medium mb-1">{label}</p>
+      <p className="text-2xl font-bold text-ink">{value}</p>
     </div>
   )
 }
@@ -46,19 +47,19 @@ function CriativosList({ items, label, objetivo }: CreativosListProps) {
   return (
     <div className="space-y-2">
       {items.slice(0, 5).map((item, i) => (
-        <div key={i} className="flex items-center gap-3 bg-gray-50 rounded-lg px-3 py-2.5">
+        <div key={i} className="flex items-center gap-3 bg-canvas rounded-lg px-3 py-2.5">
           <span className="text-sm">{costBadge(item[cost]) || '⚪'}</span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-800 truncate">{item.name || '(sem nome)'}</p>
+            <p className="text-sm font-medium text-ink truncate">{item.name || '(sem nome)'}</p>
           </div>
           <div className="flex gap-4 text-right flex-shrink-0">
-            <div><p className="text-xs text-gray-400">Invest.</p><p className="text-sm font-semibold text-gray-800">{fmt(item.spend)}</p></div>
-            <div><p className="text-xs text-gray-400">{volLabel}</p><p className="text-sm font-semibold text-gray-800">{item[volume]}</p></div>
-            <div><p className="text-xs text-gray-400">{costLabel}</p><p className={`text-sm font-semibold ${costColor(item[cost])}`}>{fmt(item[cost])}</p></div>
+            <div><p className="text-xs text-faint">Invest.</p><p className="text-sm font-semibold text-ink">{fmt(item.spend)}</p></div>
+            <div><p className="text-xs text-faint">{volLabel}</p><p className="text-sm font-semibold text-ink">{item[volume]}</p></div>
+            <div><p className="text-xs text-faint">{costLabel}</p><p className={`text-sm font-semibold ${costColor(item[cost])}`}>{fmt(item[cost])}</p></div>
           </div>
         </div>
       ))}
-      {items.length === 0 && <p className="text-sm text-gray-400 text-center py-4">Nenhum dado de {label}.</p>}
+      {items.length === 0 && <p className="text-sm text-faint text-center py-4">Nenhum dado de {label}.</p>}
     </div>
   )
 }
@@ -115,8 +116,8 @@ export default function DashboardPerformance({ data, cor }: Props) {
 
       {/* Gráfico */}
       {chartData.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-gray-800 mb-4">
+        <div className="bg-card border border-edge rounded-xl p-5">
+          <h3 className="text-sm font-semibold text-ink mb-4">
             Evolução diária — {isLeads ? 'Leads & CPL' : 'Vendas & CPA'}
           </h3>
           <ResponsiveContainer width="100%" height={260}>
@@ -125,7 +126,7 @@ export default function DashboardPerformance({ data, cor }: Props) {
               <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#9ca3af' }} />
               <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#9ca3af' }} />
               <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#ea580c' }} tickFormatter={v => `R$${v}`} />
-              <Tooltip contentStyle={{ background: '#1f2937', border: 'none', borderRadius: 8, color: '#f9fafb', fontSize: 12 }} labelStyle={{ color: '#9ca3af' }} />
+              <Tooltip {...RECHARTS_TOOLTIP} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar yAxisId="left" dataKey="volume" name={isLeads ? 'Leads' : 'Vendas'} fill={cor} fillOpacity={0.75} radius={[3,3,0,0]} />
               <Line yAxisId="right" dataKey="custo" name={isLeads ? 'CPL (R$)' : 'CPA (R$)'} stroke="#ea580c" strokeWidth={2} dot={false} />
@@ -136,14 +137,14 @@ export default function DashboardPerformance({ data, cor }: Props) {
 
       {/* Tabela */}
       {tableRows.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-100">
-            <h3 className="text-sm font-semibold text-gray-800">Evolução Diária</h3>
+        <div className="bg-card border border-edge rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-edge">
+            <h3 className="text-sm font-semibold text-ink">Evolução Diária</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50 text-[11px] text-gray-400 uppercase tracking-wide">
+                <tr className="bg-canvas text-[11px] text-faint uppercase tracking-wide">
                   {(isLeads
                     ? ['Data','Invest.','Leads','CPL','Impressões','Cliques','CTR','CPC','Connect','Conv. LP']
                     : ['Data','Invest.','Vendas','CPA','ROAS','Impressões','Cliques','CTR','CPC']
@@ -160,29 +161,29 @@ export default function DashboardPerformance({ data, cor }: Props) {
                   const dayConn = r.linkClicks > 0 ? r.pageViews / r.linkClicks : null
                   const dayConv = r.pageViews > 0 ? r.leads / r.pageViews : null
                   return (
-                    <tr key={i} className="hover:bg-gray-50">
-                      <td className="px-4 py-2 text-gray-600 tabular-nums">{r.date}</td>
+                    <tr key={i} className="hover:bg-elevated">
+                      <td className="px-4 py-2 text-dim tabular-nums">{r.date}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{fmt(r.spend)}</td>
                       {isLeads ? (
                         <>
                           <td className="px-4 py-2 text-right tabular-nums font-medium" style={{ color: cor }}>{r.leads}</td>
                           <td className={`px-4 py-2 text-right tabular-nums font-medium ${costColor(dayCpl)}`}>{fmt(dayCpl)}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(r.impressions, 'int')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(r.linkClicks, 'int')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayCtr, 'pct')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayCpc)}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayConn, 'pct')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayConv, 'pct')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(r.impressions, 'int')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(r.linkClicks, 'int')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayCtr, 'pct')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayCpc)}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayConn, 'pct')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayConv, 'pct')}</td>
                         </>
                       ) : (
                         <>
                           <td className="px-4 py-2 text-right tabular-nums font-medium" style={{ color: cor }}>{r.conversions}</td>
                           <td className={`px-4 py-2 text-right tabular-nums font-medium ${costColor(dayCpa)}`}>{fmt(dayCpa)}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayRoas, 'x')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(r.impressions, 'int')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(r.linkClicks, 'int')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayCtr, 'pct')}</td>
-                          <td className="px-4 py-2 text-right tabular-nums text-gray-500">{fmt(dayCpc)}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayRoas, 'x')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(r.impressions, 'int')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(r.linkClicks, 'int')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayCtr, 'pct')}</td>
+                          <td className="px-4 py-2 text-right tabular-nums text-faint">{fmt(dayCpc)}</td>
                         </>
                       )}
                     </tr>
@@ -190,7 +191,7 @@ export default function DashboardPerformance({ data, cor }: Props) {
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-gray-50 font-semibold" style={{ color: cor }}>
+                <tr className="bg-canvas font-semibold" style={{ color: cor }}>
                   <td className="px-4 py-2.5">TOTAL</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{fmt(totals.spend)}</td>
                   {isLeads ? (
@@ -224,13 +225,13 @@ export default function DashboardPerformance({ data, cor }: Props) {
 
       {/* Criativos */}
       {(byAdset.length > 0 || byAd.length > 0) && (
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
+        <div className="bg-card border border-edge rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-800">Criativos</h3>
-            <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+            <h3 className="text-sm font-semibold text-ink">Criativos</h3>
+            <div className="flex gap-1 bg-elevated rounded-lg p-1">
               {(['adset', 'ad'] as const).map(t => (
                 <button key={t} onClick={() => setCriativosTab(t)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition ${criativosTab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition ${criativosTab === t ? 'bg-card text-ink shadow-sm' : 'text-faint'}`}>
                   {t === 'adset' ? 'Por Conjunto' : 'Por Criativo'}
                 </button>
               ))}
@@ -245,8 +246,8 @@ export default function DashboardPerformance({ data, cor }: Props) {
       )}
 
       {rows.length === 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl py-16 text-center">
-          <p className="text-gray-400 text-sm">Nenhum dado encontrado para o período selecionado.</p>
+        <div className="bg-card border border-edge rounded-xl py-16 text-center">
+          <p className="text-faint text-sm">Nenhum dado encontrado para o período selecionado.</p>
         </div>
       )}
     </div>

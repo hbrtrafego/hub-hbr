@@ -56,10 +56,10 @@ export default function InteracaoForm({ clienteId, autorId, onSave, onCancel }: 
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <h2 className="font-semibold text-gray-900">Registrar Interação</h2>
-          <button onClick={onCancel} className="text-gray-400 hover:text-gray-600 transition">
+      <div className="bg-card rounded-2xl shadow-xl w-full max-w-md">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-edge">
+          <h2 className="font-semibold text-ink">Registrar Interação</h2>
+          <button onClick={onCancel} className="text-faint hover:text-dim transition">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -68,11 +68,11 @@ export default function InteracaoForm({ clienteId, autorId, onSave, onCancel }: 
 
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Tipo</label>
+            <label className="block text-xs font-medium text-dim mb-1">Tipo</label>
             <select
               value={tipo}
               onChange={e => setTipo(e.target.value as InteracaoTipo)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             >
               {TIPO_OPTIONS.map(o => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -81,43 +81,43 @@ export default function InteracaoForm({ clienteId, autorId, onSave, onCancel }: 
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Título *</label>
+            <label className="block text-xs font-medium text-dim mb-1">Título *</label>
             <input
               value={titulo}
               onChange={e => setTitulo(e.target.value)}
               placeholder="Resumo da interação"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Data e hora</label>
+            <label className="block text-xs font-medium text-dim mb-1">Data e hora</label>
             <input
               type="datetime-local"
               value={data}
               onChange={e => setData(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Descrição</label>
+            <label className="block text-xs font-medium text-dim mb-1">Descrição</label>
             <textarea
               value={descricao}
               onChange={e => setDescricao(e.target.value)}
               rows={4}
               placeholder="Detalhes, próximos passos, observações..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+              className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent resize-none"
             />
           </div>
 
-          {erro && <p className="text-sm text-red-600">{erro}</p>}
+          {erro && <p className="text-sm text-red-400">{erro}</p>}
 
           <div className="flex gap-3 pt-2">
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 py-2 px-4 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition"
+              className="flex-1 py-2 px-4 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition"
             >
               Cancelar
             </button>

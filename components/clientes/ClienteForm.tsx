@@ -66,10 +66,10 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <h2 className="font-semibold text-gray-900">{cliente ? 'Editar Cliente' : 'Novo Cliente'}</h2>
-          <button onClick={onCancel} className="text-gray-400 hover:text-gray-600 transition">
+      <div className="bg-card rounded-2xl shadow-xl w-full max-w-lg">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-edge">
+          <h2 className="font-semibold text-ink">{cliente ? 'Editar Cliente' : 'Novo Cliente'}</h2>
+          <button onClick={onCancel} className="text-faint hover:text-dim transition">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -79,31 +79,31 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Nome *</label>
+              <label className="block text-xs font-medium text-dim mb-1">Nome *</label>
               <input
                 value={nome}
                 onChange={e => setNome(e.target.value)}
                 placeholder="Nome do cliente"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Nicho</label>
+              <label className="block text-xs font-medium text-dim mb-1">Nicho</label>
               <input
                 value={nicho}
                 onChange={e => setNicho(e.target.value)}
                 placeholder="ex: Advocacia, Saúde..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Status</label>
+              <label className="block text-xs font-medium text-dim mb-1">Status</label>
               <select
                 value={status}
                 onChange={e => setStatus(e.target.value as ClienteStatus)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 {STATUS_OPTIONS.map(o => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -112,21 +112,21 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Início do contrato</label>
+              <label className="block text-xs font-medium text-dim mb-1">Início do contrato</label>
               <input
                 type="date"
                 value={desde}
                 onChange={e => setDesde(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Responsável</label>
+              <label className="block text-xs font-medium text-dim mb-1">Responsável</label>
               <select
                 value={responsavelId}
                 onChange={e => setResponsavelId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 <option value="">Nenhum</option>
                 {profiles.map(p => (
@@ -137,7 +137,7 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-2">Plataformas</label>
+            <label className="block text-xs font-medium text-dim mb-2">Plataformas</label>
             <div className="flex flex-wrap gap-2">
               {PLATAFORMAS_OPTIONS.map(p => (
                 <button
@@ -147,7 +147,7 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
                   className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
                     plataformas.includes(p)
                       ? 'bg-brand-600 text-white border-brand-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-brand-400'
+                      : 'bg-card text-dim border-edge-strong hover:border-brand-400'
                   }`}
                 >
                   {p}
@@ -156,13 +156,13 @@ export default function ClienteForm({ cliente, profiles, onSave, onCancel }: Cli
             </div>
           </div>
 
-          {erro && <p className="text-sm text-red-600">{erro}</p>}
+          {erro && <p className="text-sm text-red-400">{erro}</p>}
 
           <div className="flex gap-3 pt-2">
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 py-2 px-4 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition"
+              className="flex-1 py-2 px-4 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition"
             >
               Cancelar
             </button>

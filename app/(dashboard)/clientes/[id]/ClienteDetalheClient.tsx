@@ -12,7 +12,7 @@ import type { Cliente, Interacao, InteracaoStatus, Profile } from '@/types/datab
 
 const plataformaColors: Record<string, string> = {
   'Meta Ads': 'bg-blue-100 text-blue-700',
-  'Google Ads': 'bg-green-100 text-green-700',
+  'Google Ads': 'bg-green-100 text-green-400',
   'TikTok Ads': 'bg-pink-100 text-pink-700',
   'LinkedIn Ads': 'bg-indigo-100 text-indigo-700',
 }
@@ -87,24 +87,24 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
   return (
     <div className="px-6 py-6 max-w-5xl">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-gray-500 mb-5">
-        <Link href="/clientes" className="hover:text-gray-700 transition">Clientes</Link>
+      <div className="flex items-center gap-2 text-sm text-faint mb-5">
+        <Link href="/clientes" className="hover:text-dim transition">Clientes</Link>
         <span>/</span>
-        <span className="text-gray-900">{cliente.nome}</span>
+        <span className="text-ink">{cliente.nome}</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Sidebar info */}
         <div className="space-y-4">
           {/* Card principal */}
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
+          <div className="bg-card border border-edge rounded-xl p-5">
             <div className="flex items-start gap-3 mb-4">
               <div className={`w-12 h-12 rounded-full ${getBgColor(cliente.nome)} flex items-center justify-center text-white font-bold flex-shrink-0`}>
                 {getInitials(cliente.nome)}
               </div>
               <div className="flex-1 min-w-0">
-                <h1 className="font-semibold text-gray-900">{cliente.nome}</h1>
-                {cliente.nicho && <p className="text-sm text-gray-500">{cliente.nicho}</p>}
+                <h1 className="font-semibold text-ink">{cliente.nome}</h1>
+                {cliente.nicho && <p className="text-sm text-faint">{cliente.nicho}</p>}
                 <div className="mt-1.5">
                   <StatusBadge status={cliente.status} />
                 </div>
@@ -114,10 +114,10 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
             <div className="space-y-2.5 text-sm">
               {cliente.plataformas && cliente.plataformas.length > 0 && (
                 <div>
-                  <p className="text-xs text-gray-400 mb-1.5">Plataformas</p>
+                  <p className="text-xs text-faint mb-1.5">Plataformas</p>
                   <div className="flex flex-wrap gap-1">
                     {cliente.plataformas.map(p => (
-                      <span key={p} className={`px-2 py-0.5 rounded text-xs font-medium ${plataformaColors[p] ?? 'bg-gray-100 text-gray-600'}`}>
+                      <span key={p} className={`px-2 py-0.5 rounded text-xs font-medium ${plataformaColors[p] ?? 'bg-elevated text-dim'}`}>
                         {p}
                       </span>
                     ))}
@@ -126,16 +126,16 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
               )}
 
               {cliente.responsavel && (
-                <div className="flex items-center justify-between py-2 border-t border-gray-100">
-                  <span className="text-gray-500 text-xs">Responsável</span>
-                  <span className="font-medium text-gray-800 text-xs">{(cliente.responsavel as Profile).nome}</span>
+                <div className="flex items-center justify-between py-2 border-t border-edge">
+                  <span className="text-faint text-xs">Responsável</span>
+                  <span className="font-medium text-ink text-xs">{(cliente.responsavel as Profile).nome}</span>
                 </div>
               )}
 
               {cliente.desde && (
-                <div className="flex items-center justify-between py-2 border-t border-gray-100">
-                  <span className="text-gray-500 text-xs">Cliente desde</span>
-                  <span className="font-medium text-gray-800 text-xs">
+                <div className="flex items-center justify-between py-2 border-t border-edge">
+                  <span className="text-faint text-xs">Cliente desde</span>
+                  <span className="font-medium text-ink text-xs">
                     {new Date(cliente.desde + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
@@ -150,17 +150,17 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
               Dashboards
             </Link>
 
-            <div className="flex gap-2 mt-2 pt-3 border-t border-gray-100">
+            <div className="flex gap-2 mt-2 pt-3 border-t border-edge">
               <button
                 onClick={() => setShowEditForm(true)}
-                className="flex-1 py-1.5 px-3 text-xs font-medium border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition"
+                className="flex-1 py-1.5 px-3 text-xs font-medium border border-edge-strong text-dim rounded-lg hover:bg-elevated transition"
               >
                 Editar
               </button>
               <button
                 onClick={handleDeleteCliente}
                 disabled={deletando}
-                className="py-1.5 px-3 text-xs font-medium border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition disabled:opacity-60"
+                className="py-1.5 px-3 text-xs font-medium border border-red-200 text-red-400 rounded-lg hover:bg-red-500/10 transition disabled:opacity-60"
               >
                 Excluir
               </button>
@@ -170,11 +170,11 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
 
         {/* Histórico */}
         <div className="lg:col-span-2">
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
+          <div className="bg-card border border-edge rounded-xl p-5">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="font-semibold text-gray-900">
+              <h2 className="font-semibold text-ink">
                 Histórico de Interações
-                <span className="ml-2 text-sm font-normal text-gray-400">({lista.length})</span>
+                <span className="ml-2 text-sm font-normal text-faint">({lista.length})</span>
               </h2>
               <button
                 onClick={() => setShowInteracaoForm(true)}
@@ -189,7 +189,7 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
 
             {lista.length === 0 ? (
               <div className="text-center py-10">
-                <p className="text-sm text-gray-400">Nenhuma interação registrada.</p>
+                <p className="text-sm text-faint">Nenhuma interação registrada.</p>
                 <button
                   onClick={() => setShowInteracaoForm(true)}
                   className="mt-2 text-sm text-brand-600 hover:text-brand-700 font-medium"
@@ -198,7 +198,7 @@ export default function ClienteDetalheClient({ cliente, interacoes: initialInter
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-white/[.07]">
                 {lista.map(i => (
                   <InteracaoItem
                     key={i.id}

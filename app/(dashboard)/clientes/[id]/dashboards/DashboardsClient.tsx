@@ -1,108 +1,63 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
-import DashboardModal from '@/components/DashboardModal'
-import DashboardPerformance from '@/components/DashboardPerformance'
-import type { Dashboard, Campanha, DashboardAPIResponse } from '@/types/dashboard'
+import DashboardConfigModal from '@/components/DashboardConfigModal'
+import DashboardView from '@/components/DashboardView'
+import type { Dashboard, Vertical } from '@/types/index'
 import type { Cliente } from '@/types/database'
-
-type PeriodFilter = 'all' | 'today' | 'yesterday' | '7d' | '30d' | 'custom'
-
-function getPeriodDates(filter: PeriodFilter, customStart: string, customEnd: string) {
-  const today = new Date()
-  const fmt = (d: Date) => d.toISOString().slice(0, 10)
-  if (filter === 'all') return null
-  if (filter === 'today') { const t = fmt(today); return { start: t, end: t } }
-  if (filter === 'yesterday') { const y = new Date(today); y.setDate(y.getDate() - 1); const d = fmt(y); return { start: d, end: d } }
-  if (filter === '7d') { const s = new Date(today); s.setDate(s.getDate() - 6); return { start: fmt(s), end: fmt(today) } }
-  if (filter === '30d') { const s = new Date(today); s.setDate(s.getDate() - 29); return { start: fmt(s), end: fmt(today) } }
-  if (filter === 'custom' && customStart && customEnd) return { start: customStart, end: customEnd }
-  return null
-}
-
-const PERIODS: { key: PeriodFilter; label: string }[] = [
-  { key: 'all', label: 'Todo período' },
-  { key: 'today', label: 'Hoje' },
-  { key: 'yesterday', label: 'Ontem' },
-  { key: '7d', label: '7 dias' },
-  { key: '30d', label: '30 dias' },
-  { key: 'custom', label: 'Personalizado' },
-]
 
 interface Props {
   cliente: Cliente
   initialDashboards: Dashboard[]
-  initialCampanhas: Record<string, Campanha[]>
+  initialVerticais: Record<string, Vertical[]>
 }
 
-export default function DashboardsClient({ cliente, initialDashboards, initialCampanhas }: Props) {
-  const router = useRouter()
+export default function DashboardsClient({ cliente, initialDashboards, initialVerticais }: Props) {
+  const router   = useRouter()
   const supabase = createClient()
-  const [dashboards, setDashboards] = useState<Dashboard[]>(initialDashboards)
-  const [campanhasMap, setCampanhasMap] = useState<Record<string, Campanha[]>>(initialCampanhas)
 
-  // Modal state
-  const [showModal, setShowModal] = useState(false)
-  const [editingDash, setEditingDash] = useState<Dashboard | null>(null)
-  const [editingCamps, setEditingCamps] = useState<Campanha[]>([])
+  const [dashboards, setDashboards]     = useState<Dashboard[]>(initialDashboards)
+  const [verticaisMap, setVerticaisMap] = useState<Record<string, Vertical[]>>(initialVerticais)
+  const [showModal, setShowModal]       = useState(false)
+  const [editingDash, setEditingDash]   = useState<Dashboard | null>(null)
 
-  // View state
-  const [viewDash, setViewDash] = useState<Dashboard | null>(null)
-  const [activeCampId, setActiveCampId] = useState<string | null>(null)
-  const [period, setPeriod] = useState<PeriodFilter>('all')
-  const [customStart, setCustomStart] = useState('')
-  const [customEnd, setCustomEnd] = useState('')
-  const [apiCache, setApiCache] = useState<Record<string, DashboardAPIResponse>>({})
-  const [apiLoading, setApiLoading] = useState(false)
-  const [apiError, setApiError] = useState('')
+  // ── Share link state ────────────────────────────────────────────────────────
+  const [shareToken, setShareToken] = useState<string | null>(cliente.share_token ?? null)
+  const [showShare, setShowShare]   = useState(false)
+  const [sharing, setSharing]       = useState(false)
+  const [copied, setCopied]         = useState(false)
+  const [origin, setOrigin]         = useState('')
+  useEffect(() => { setOrigin(window.location.origin) }, [])
 
-  const fetchCampData = useCallback(async (dashId: string, campId: string, p: PeriodFilter, cs: string, ce: string) => {
-    const dates = getPeriodDates(p, cs, ce)
-    const params = new URLSearchParams()
-    if (dates) { params.set('start', dates.start); params.set('end', dates.end) }
-    const key = `${campId}-${p}-${dates?.start ?? ''}-${dates?.end ?? ''}`
-    if (apiCache[key]) return
+  const shareUrl = shareToken ? `${origin}/compartilhar/${shareToken}` : null
 
-    setApiLoading(true)
-    setApiError('')
-    try {
-      const res = await fetch(`/api/dashboard/${dashId}/${campId}${params.toString() ? '?' + params : ''}`)
-      if (!res.ok) throw new Error('Erro ao carregar dados')
-      const data: DashboardAPIResponse = await res.json()
-      setApiCache(prev => ({ ...prev, [key]: data }))
-    } catch (e: any) {
-      setApiError(e.message)
-    } finally {
-      setApiLoading(false)
-    }
-  }, [apiCache])
-
-  useEffect(() => {
-    if (viewDash && activeCampId) {
-      fetchCampData(viewDash.id, activeCampId, period, customStart, customEnd)
-    }
-  }, [viewDash, activeCampId, period, customStart, customEnd, fetchCampData])
-
-  function openView(dash: Dashboard) {
-    const camps = campanhasMap[dash.id] ?? []
-    setViewDash(dash)
-    setActiveCampId(camps[0]?.id ?? null)
-    setPeriod('all')
-    setApiCache({})
-    setApiError('')
+  async function handleGenerateLink() {
+    setSharing(true)
+    const token = crypto.randomUUID()
+    await (supabase.from('clientes') as any).update({ share_token: token }).eq('id', cliente.id)
+    setShareToken(token)
+    setSharing(false)
   }
 
-  function openEdit(dash: Dashboard) {
-    setEditingDash(dash)
-    setEditingCamps(campanhasMap[dash.id] ?? [])
-    setShowModal(true)
+  async function handleRevokeLink() {
+    if (!confirm('Revogar link? O cliente não conseguirá mais acessar o dashboard com o link atual.')) return
+    await (supabase.from('clientes') as any).update({ share_token: null }).eq('id', cliente.id)
+    setShareToken(null)
   }
+
+  async function handleCopy() {
+    if (!shareUrl) return
+    await navigator.clipboard.writeText(shareUrl)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  const [viewDash, setViewDash]         = useState<Dashboard | null>(null)
 
   async function handleDelete(dashId: string) {
-    if (!confirm('Excluir este dashboard?')) return
+    if (!confirm('Excluir este dashboard e todas as suas verticais?')) return
     await (supabase.from('dashboards') as any).delete().eq('id', dashId)
     setDashboards(prev => prev.filter(d => d.id !== dashId))
   }
@@ -110,120 +65,124 @@ export default function DashboardsClient({ cliente, initialDashboards, initialCa
   function handleSaved() {
     setShowModal(false)
     setEditingDash(null)
-    setEditingCamps([])
     router.refresh()
   }
 
-  const activeCampanhas = viewDash ? (campanhasMap[viewDash.id] ?? []) : []
-  const activeCamp = activeCampanhas.find(c => c.id === activeCampId) ?? activeCampanhas[0] ?? null
-
-  const cacheKey = activeCampId
-    ? `${activeCampId}-${period}-${getPeriodDates(period, customStart, customEnd)?.start ?? ''}-${getPeriodDates(period, customStart, customEnd)?.end ?? ''}`
-    : ''
-  const currentData = cacheKey ? apiCache[cacheKey] : undefined
-
-  // ── Dashboard inline view ──
+  // ── Inline dashboard view ──────────────────────────────────────────────────
   if (viewDash) {
+    const verts = verticaisMap[viewDash.id] ?? []
     return (
-      <div className="px-6 py-6">
+      <div className="px-6 pt-5 pb-6">
         <button onClick={() => setViewDash(null)}
-          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 mb-4 transition">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+          className="flex items-center gap-1.5 text-sm text-faint hover:text-ink mb-5 transition">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
           Voltar para Dashboards
         </button>
-
         <div className="mb-5">
-          <h1 className="text-lg font-semibold text-gray-900">
-            {cliente.nome} <span className="text-gray-400 font-normal">|</span> {viewDash.titulo}
+          <h1 className="text-lg font-semibold text-ink">
+            {cliente.nome} <span className="text-faint font-normal">|</span> {viewDash.titulo}
           </h1>
+          <p className="text-xs text-faint mt-0.5">
+            {verts.length} vertical{verts.length !== 1 ? 'is' : ''}
+            {viewDash.tem_meta   && ' · Meta Ads'}
+            {viewDash.tem_google && ' · Google Ads'}
+          </p>
         </div>
-
-        {/* Campaign tabs */}
-        {activeCampanhas.length > 1 && (
-          <div className="flex gap-0 border-b border-gray-200 mb-5 overflow-x-auto">
-            {activeCampanhas.map(c => {
-              const isActive = c.id === activeCampId
-              return (
-                <button key={c.id} onClick={() => { setActiveCampId(c.id); setApiError('') }}
-                  className="px-4 py-2.5 text-sm font-medium whitespace-nowrap transition"
-                  style={{
-                    color: isActive ? c.cor : '#9ca3af',
-                    borderBottom: isActive ? `2px solid ${c.cor}` : '2px solid transparent',
-                  }}>
-                  {c.nome}
-                </button>
-              )
-            })}
-          </div>
-        )}
-        {activeCampanhas.length === 1 && activeCamp && (
-          <div className="flex items-center gap-2 mb-5">
-            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: activeCamp.cor }} />
-            <span className="text-sm font-medium text-gray-700">{activeCamp.nome}</span>
-          </div>
-        )}
-
-        {/* Period filter */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
-          {PERIODS.map(p => (
-            <button key={p.key} onClick={() => setPeriod(p.key)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition border ${period === p.key ? 'text-white border-transparent' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
-              style={period === p.key ? { backgroundColor: activeCamp?.cor ?? '#3b82f6', borderColor: activeCamp?.cor ?? '#3b82f6' } : {}}>
-              {p.label}
-            </button>
-          ))}
-          {period === 'custom' && (
-            <div className="flex items-center gap-2">
-              <input type="date" value={customStart} onChange={e => setCustomStart(e.target.value)}
-                className="px-2 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <span className="text-gray-400 text-xs">até</span>
-              <input type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)}
-                className="px-2 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-          )}
-        </div>
-
-        {apiLoading && (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: activeCamp?.cor ?? '#3b82f6', borderTopColor: 'transparent' }} />
-          </div>
-        )}
-        {apiError && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">{apiError}</div>}
-        {currentData && !apiLoading && <DashboardPerformance data={currentData} cor={activeCamp?.cor ?? '#3b82f6'} />}
+        <DashboardView dashboard={viewDash} verticais={verts} />
       </div>
     )
   }
 
-  // ── Lista de dashboards ──
+  // ── Lista de dashboards ────────────────────────────────────────────────────
   return (
     <div className="px-6 py-6">
-      <div className="flex items-center gap-2 text-sm text-gray-500 mb-5">
-        <Link href="/clientes" className="hover:text-gray-700 transition">Clientes</Link>
+      <div className="flex items-center gap-2 text-sm text-faint mb-5">
+        <Link href="/clientes" className="hover:text-dim transition">Clientes</Link>
         <span>/</span>
-        <Link href={`/clientes/${cliente.id}`} className="hover:text-gray-700 transition">{cliente.nome}</Link>
+        <Link href={`/clientes/${cliente.id}`} className="hover:text-dim transition">{cliente.nome}</Link>
         <span>/</span>
-        <span className="text-gray-900">Dashboards</span>
+        <span className="text-ink">Dashboards</span>
       </div>
 
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Dashboards</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{dashboards.length} dashboard{dashboards.length !== 1 ? 's' : ''}</p>
+          <h1 className="text-xl font-semibold text-ink">Dashboards</h1>
+          <p className="text-sm text-faint mt-0.5">{dashboards.length} dashboard{dashboards.length !== 1 ? 's' : ''}</p>
         </div>
-        <button onClick={() => { setEditingDash(null); setEditingCamps([]); setShowModal(true) }}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-          Novo dashboard
-        </button>
+        <div className="flex gap-2">
+          {/* Compartilhar */}
+          <button onClick={() => setShowShare(v => !v)}
+            className={`flex items-center gap-2 px-4 py-2 border text-sm font-medium rounded-lg transition ${showShare ? 'bg-accent/10 border-accent/30 text-accent' : 'border-edge text-dim hover:border-edge-strong hover:text-ink'}`}>
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            Compartilhar
+          </button>
+          <button onClick={() => { setEditingDash(null); setShowModal(true) }}
+            className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Novo dashboard
+          </button>
+        </div>
       </div>
 
-      {dashboards.length === 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl py-16 text-center">
-          <div className="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center mx-auto mb-3">
-            <svg className="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+      {/* ── Share panel ─────────────────────────────────────────────────────── */}
+      {showShare && (
+        <div className="bg-card border border-edge rounded-xl p-4 mb-5">
+          <div className="flex items-start justify-between mb-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Link público do cliente</p>
+              <p className="text-xs text-faint mt-0.5">Sem login — qualquer pessoa com o link vê os dashboards deste cliente</p>
+            </div>
+            <button onClick={() => setShowShare(false)} className="text-faint hover:text-ink">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
           </div>
-          <p className="text-gray-800 font-medium">Nenhum dashboard ainda</p>
-          <p className="text-gray-400 text-sm mt-1">Crie o primeiro dashboard de lançamento para este cliente</p>
+
+          {shareUrl ? (
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <input readOnly value={shareUrl}
+                  className="flex-1 px-3 py-2 bg-elevated border border-edge rounded-lg text-xs font-mono text-dim focus:outline-none" />
+                <button onClick={handleCopy}
+                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition ${copied ? 'bg-green-500/20 text-green-400 border border-green-500/20' : 'bg-accent/10 border border-accent/30 text-accent hover:bg-accent/20'}`}>
+                  {copied ? '✓ Copiado' : 'Copiar'}
+                </button>
+                <a href={shareUrl} target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-edge text-dim hover:text-ink hover:border-edge-strong rounded-lg transition">
+                  Abrir →
+                </a>
+              </div>
+              <button onClick={handleRevokeLink}
+                className="text-xs text-red-400 hover:text-red-300 transition">
+                Revogar link (invalida o link atual)
+              </button>
+            </div>
+          ) : (
+            <button onClick={handleGenerateLink} disabled={sharing}
+              className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition">
+              {sharing
+                ? <><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Gerando...</>
+                : '+ Gerar link público'
+              }
+            </button>
+          )}
+        </div>
+      )}
+
+      {dashboards.length === 0 && (
+        <div className="bg-card border border-edge rounded-xl py-16 text-center">
+          <div className="w-12 h-12 bg-canvas rounded-xl flex items-center justify-center mx-auto mb-3">
+            <svg className="w-6 h-6 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <p className="text-ink font-medium">Nenhum dashboard ainda</p>
+          <p className="text-faint text-sm mt-1">Configure o primeiro dashboard para este cliente</p>
           <button onClick={() => setShowModal(true)}
             className="mt-4 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition">
             + Novo dashboard
@@ -234,46 +193,73 @@ export default function DashboardsClient({ cliente, initialDashboards, initialCa
       {dashboards.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {dashboards.map(dash => {
-            const camps = campanhasMap[dash.id] ?? []
-            const conectado = camps.some(c => c.stract_gid || c.acomp_gid)
+            const verts       = verticaisMap[dash.id] ?? []
+            const configurado = verts.some(v => v.meta_gid || (v.google_gids && v.google_gids.length > 0))
+
             return (
-              <div key={dash.id} className="bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md transition">
+              <div key={dash.id} className="bg-card border border-edge rounded-xl p-5 hover:shadow-md transition">
                 <div className="flex items-start gap-3 mb-4">
-                  <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center flex-shrink-0">
-                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                  <div className="w-10 h-10 bg-canvas rounded-xl flex items-center justify-center flex-shrink-0">
+                    <svg className="w-5 h-5 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 text-sm">{dash.titulo}</h3>
-                    <p className="text-xs text-gray-400 mt-0.5">{camps.length} campanha{camps.length !== 1 ? 's' : ''}</p>
-                    {/* Campaign color dots */}
-                    {camps.length > 0 && (
-                      <div className="flex gap-1 mt-2">
-                        {camps.map(c => (
-                          <div key={c.id} title={c.nome} className="w-2 h-2 rounded-full" style={{ backgroundColor: c.cor }} />
+                    <h3 className="font-semibold text-ink text-sm">{dash.titulo}</h3>
+                    <p className="text-xs text-faint mt-0.5">
+                      {verts.length} vertical{verts.length !== 1 ? 'is' : ''}
+                      {' · '}
+                      {[dash.tem_meta && 'Meta', dash.tem_google && 'Google'].filter(Boolean).join(' + ')}
+                    </p>
+
+                    {/* Vertical color dots */}
+                    {verts.length > 0 && (
+                      <div className="flex gap-1 mt-2 flex-wrap">
+                        {verts.map(v => (
+                          <div key={v.id} title={v.nome} className="w-2 h-2 rounded-full" style={{ backgroundColor: v.cor }} />
                         ))}
                       </div>
                     )}
+
+                    {/* Abas */}
+                    {(dash.abas_habilitadas ?? []).length > 0 && (
+                      <div className="flex gap-1 mt-1.5 flex-wrap">
+                        {(dash.abas_habilitadas ?? []).filter(a => a !== 'verticais').map(a => (
+                          <span key={a} className="px-1.5 py-0.5 bg-elevated text-faint text-xs rounded">
+                            {a === 'visao-geral' ? 'Visão Geral' : a === 'comparativos' ? 'Comparativos' : a}
+                          </span>
+                        ))}
+                        {(dash.abas_habilitadas ?? []).includes('verticais') && (
+                          <span className="px-1.5 py-0.5 bg-elevated text-faint text-xs rounded">
+                            {verts.length} vert.
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-1.5 mt-2">
-                      <span className={`w-1.5 h-1.5 rounded-full ${conectado ? 'bg-emerald-500' : 'bg-red-400'}`} />
-                      <span className={`text-xs font-medium ${conectado ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {conectado ? 'Planilha conectada' : 'Não configurada'}
+                      <span className={`w-1.5 h-1.5 rounded-full ${configurado ? 'bg-emerald-500/100' : 'bg-yellow-400'}`} />
+                      <span className={`text-xs font-medium ${configurado ? 'text-emerald-400' : 'text-yellow-600'}`}>
+                        {configurado ? 'Configurado' : 'Incompleto'}
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex gap-2">
-                  <button onClick={() => openView(dash)}
+                  <button onClick={() => setViewDash(dash)}
                     className="flex-1 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-medium rounded-lg transition">
                     Abrir
                   </button>
-                  <button onClick={() => openEdit(dash)}
-                    className="px-3 py-2 border border-gray-300 text-gray-600 text-xs font-medium rounded-lg hover:bg-gray-50 transition">
+                  <button onClick={() => { setEditingDash(dash); setShowModal(true) }}
+                    className="px-3 py-2 border border-edge-strong text-dim text-xs font-medium rounded-lg hover:bg-elevated transition">
                     Editar
                   </button>
                   <button onClick={() => handleDelete(dash.id)}
-                    className="px-3 py-2 border border-red-200 text-red-500 text-xs font-medium rounded-lg hover:bg-red-50 transition">
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    className="px-3 py-2 border border-red-200 text-red-500 text-xs font-medium rounded-lg hover:bg-red-500/10 transition">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -283,12 +269,12 @@ export default function DashboardsClient({ cliente, initialDashboards, initialCa
       )}
 
       {showModal && (
-        <DashboardModal
+        <DashboardConfigModal
           clienteId={cliente.id}
           dashboard={editingDash ?? undefined}
-          campanhas={editingCamps.length > 0 ? editingCamps : undefined}
+          verticais={editingDash ? (verticaisMap[editingDash.id] ?? []) : []}
           onSave={handleSaved}
-          onCancel={() => { setShowModal(false); setEditingDash(null); setEditingCamps([]) }}
+          onCancel={() => { setShowModal(false); setEditingDash(null) }}
         />
       )}
     </div>

@@ -1,10 +1,10 @@
 import type { ClienteStatus } from '@/types/database'
 
 const config: Record<ClienteStatus, { label: string; classes: string }> = {
-  onboarding: { label: 'Onboarding', classes: 'bg-blue-50 text-blue-700 border border-blue-200' },
-  ativo: { label: 'Ativo', classes: 'bg-green-50 text-green-700 border border-green-200' },
-  risco: { label: 'Em Risco', classes: 'bg-yellow-50 text-yellow-700 border border-yellow-200' },
-  encerrado: { label: 'Encerrado', classes: 'bg-gray-100 text-gray-500 border border-gray-200' },
+  onboarding: { label: 'Onboarding', classes: 'bg-accent/10 text-accent border border-accent/20' },
+  ativo: { label: 'Ativo', classes: 'bg-green-500/10 text-green-400 border border-green-500/20' },
+  risco: { label: 'Em Risco', classes: 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20' },
+  encerrado: { label: 'Encerrado', classes: 'bg-elevated text-faint border border-edge' },
 }
 
 export default function StatusBadge({ status }: { status: ClienteStatus }) {

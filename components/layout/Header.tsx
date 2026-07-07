@@ -24,15 +24,15 @@ export default function Header({ title, profile }: HeaderProps) {
     : '?'
 
   return (
-    <header className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-6">
-      <h1 className="font-semibold text-gray-900 text-base">{title}</h1>
+    <header className="h-14 bg-card border-b border-edge flex items-center justify-between px-6">
+      <h1 className="font-semibold text-ink text-ink">{title}</h1>
 
       <div className="flex items-center gap-3">
         {profile && (
           <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium text-gray-800">{profile.nome}</p>
+            <p className="text-sm font-medium text-ink">{profile.nome}</p>
             {profile.cargo && (
-              <p className="text-xs text-gray-500">{profile.cargo}</p>
+              <p className="text-xs text-faint">{profile.cargo}</p>
             )}
           </div>
         )}
@@ -41,10 +41,10 @@ export default function Header({ title, profile }: HeaderProps) {
           <button className="w-8 h-8 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center hover:bg-brand-700 transition">
             {initials}
           </button>
-          <div className="absolute right-0 top-10 w-36 bg-white border border-gray-200 rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+          <div className="absolute right-0 top-10 w-36 bg-card border border-edge rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-gray-50 rounded-lg"
+              className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-elevated rounded-lg"
             >
               Sair
             </button>

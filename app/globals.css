@@ -4,27 +4,91 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
+/* ── Design system tokens — derived from HEBR logo (#1e1e1e bg, #dfdfdf text) ── */
+:root {
+  /* Surfaces */
+  --canvas:   #111113;   /* main page background */
+  --card:     #1c1c1e;   /* cards, panels */
+  --elevated: #252528;   /* modals, dropdowns, tooltips */
+  --overlay:  #2e2e32;   /* highest elevation */
+
+  /* Text */
+  --ink:        #e0e0de; /* primary text — from logo #dfdfdf */
+  --text-dim:   #9098a8; /* secondary / labels */
+  --text-faint: #5a5a6a; /* muted / placeholders */
+
+  /* Borders */
+  --edge:        rgba(255, 255, 255, 0.07);
+  --edge-strong: rgba(255, 255, 255, 0.13);
+
+  /* Accent — blue optimised for dark bg */
+  --accent:      #4f8ef7;
+  --accent-hover:#6ba3f9;
+  --accent-dim:  rgba(79, 142, 247, 0.12);
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* ── Form elements — dark theme defaults ─────────────────────────────────── */
+input, textarea, select {
+  color: var(--ink);
+  background-color: var(--elevated);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
+/* Select option contrast on dark background */
+select option {
+  background-color: var(--elevated);
+  color: var(--ink);
+}
+
+/* ── Scrollbar ────────────────────────────────────────────────────────────── */
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #1E2D42 transparent;
+    scrollbar-color: rgba(255,255,255,0.12) transparent;
   }
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 4px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
+  .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #1E2D42;
+    background-color: rgba(255,255,255,0.12);
     border-radius: 2px;
   }
+}
+
+/* ── React Flow dark overrides (Mapa Mental) ─────────────────────────────── */
+.react-flow__background { background-color: var(--canvas) !important; }
+.react-flow__controls {
+  background: var(--card) !important;
+  border: 1px solid var(--edge) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5) !important;
+}
+.react-flow__controls button {
+  background: var(--card) !important;
+  border-bottom: 1px solid var(--edge) !important;
+  color: var(--text-dim) !important;
+  fill: var(--text-dim) !important;
+}
+.react-flow__controls button:hover {
+  background: var(--elevated) !important;
+  color: var(--text-base) !important;
+  fill: var(--text-base) !important;
+}
+.react-flow__minimap {
+  background: var(--card) !important;
+  border: 1px solid var(--edge) !important;
 }

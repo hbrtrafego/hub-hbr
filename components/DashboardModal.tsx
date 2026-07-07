@@ -204,37 +204,37 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
   // ─── Sub-modal de campanha ───
   const CampanhaSubModal = (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 sticky top-0 bg-white">
-          <h3 className="font-semibold text-gray-900">{editingIdx === null ? 'Nova Campanha' : 'Editar Campanha'}</h3>
-          <button onClick={() => setShowCampModal(false)} className="text-gray-400 hover:text-gray-600">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-edge sticky top-0 bg-card">
+          <h3 className="font-semibold text-ink">{editingIdx === null ? 'Nova Campanha' : 'Editar Campanha'}</h3>
+          <button onClick={() => setShowCampModal(false)} className="text-faint hover:text-dim">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
         <div className="px-6 py-5 space-y-5">
           {/* IDENTIFICAÇÃO */}
           <section>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Identificação</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-faint mb-3">Identificação</p>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Nome da campanha</label>
+                <label className="block text-xs font-medium text-dim mb-1">Nome da campanha</label>
                 <input value={campForm.nome} onChange={e => setCampForm(f => ({ ...f, nome: e.target.value }))}
                   placeholder="Ex: Meteórico Julho"
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-2">Objetivo</label>
+                <label className="block text-xs font-medium text-dim mb-2">Objetivo</label>
                 <div className="flex gap-2">
                   {(['leads', 'vendas'] as const).map(o => (
                     <button key={o} type="button" onClick={() => setCampForm(f => ({ ...f, objetivo: o }))}
-                      className={`flex-1 py-2 rounded-lg text-sm font-medium border transition ${campForm.objetivo === o ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}>
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium border transition ${campForm.objetivo === o ? 'bg-gray-900 text-white border-gray-900' : 'bg-card text-dim border-edge-strong hover:border-gray-400'}`}>
                       {o === 'leads' ? 'Leads' : 'Vendas'}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-2">Cor</label>
+                <label className="block text-xs font-medium text-dim mb-2">Cor</label>
                 <div className="flex gap-2 flex-wrap">
                   {CORES.map(c => (
                     <button key={c.hex} type="button" onClick={() => setCampForm(f => ({ ...f, cor: c.hex }))}
@@ -248,24 +248,24 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
 
           {/* FILTROS */}
           <section>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Filtros</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-faint mb-3">Filtros</p>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Tags de campanha</label>
+                <label className="block text-xs font-medium text-dim mb-1">Tags de campanha</label>
                 <div className="flex gap-2">
                   <input value={tagInput} onChange={e => setTagInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (tagInput.trim()) { setCampForm(f => ({ ...f, tags: [...f.tags, tagInput.trim()] })); setTagInput('') } } }}
                     placeholder="Ex: [NWB]"
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    className="flex-1 px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                   <button type="button" onClick={() => { if (tagInput.trim()) { setCampForm(f => ({ ...f, tags: [...f.tags, tagInput.trim()] })); setTagInput('') } }}
                     className="px-3 py-2 bg-gray-900 text-white rounded-lg text-sm hover:bg-gray-700 transition">+</button>
                 </div>
-                <p className="text-xs text-gray-400 mt-1">Filtra pelo Campaign Name. Vazio = todas as campanhas</p>
+                <p className="text-xs text-faint mt-1">Filtra pelo Campaign Name. Vazio = todas as campanhas</p>
                 {campForm.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {campForm.tags.map(t => (
-                      <span key={t} className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full text-xs font-medium">
-                        {t} <button onClick={() => setCampForm(f => ({ ...f, tags: f.tags.filter(x => x !== t) }))} className="hover:text-red-600">×</button>
+                      <span key={t} className="inline-flex items-center gap-1 bg-elevated text-dim px-2.5 py-0.5 rounded-full text-xs font-medium">
+                        {t} <button onClick={() => setCampForm(f => ({ ...f, tags: f.tags.filter(x => x !== t) }))} className="hover:text-red-400">×</button>
                       </span>
                     ))}
                   </div>
@@ -273,14 +273,14 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Período início</label>
+                  <label className="block text-xs font-medium text-dim mb-1">Período início</label>
                   <input type="date" value={campForm.periodo_inicio} onChange={e => setCampForm(f => ({ ...f, periodo_inicio: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Período fim</label>
+                  <label className="block text-xs font-medium text-dim mb-1">Período fim</label>
                   <input type="date" value={campForm.periodo_fim} onChange={e => setCampForm(f => ({ ...f, periodo_fim: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                 </div>
               </div>
             </div>
@@ -320,8 +320,8 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
             onVerify={() => verifySheet('acomp')}
           />
         </div>
-        <div className="flex gap-3 px-6 py-4 border-t border-gray-200 sticky bottom-0 bg-white">
-          <button onClick={() => setShowCampModal(false)} className="flex-1 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+        <div className="flex gap-3 px-6 py-4 border-t border-edge sticky bottom-0 bg-card">
+          <button onClick={() => setShowCampModal(false)} className="flex-1 py-2 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition">Cancelar</button>
           <button onClick={saveCamp} disabled={!campForm.nome.trim()} className="flex-1 py-2 bg-gray-900 hover:bg-gray-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-40">Salvar campanha</button>
         </div>
       </div>
@@ -331,11 +331,11 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
   return (
     <>
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col">
+        <div className="bg-card rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
-            <h2 className="font-semibold text-gray-900 text-lg">{isEdit ? 'Editar Dashboard' : 'Novo Dashboard'}</h2>
-            <button onClick={onCancel} className="text-gray-400 hover:text-gray-600">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-edge flex-shrink-0">
+            <h2 className="font-semibold text-ink text-lg">{isEdit ? 'Editar Dashboard' : 'Novo Dashboard'}</h2>
+            <button onClick={onCancel} className="text-faint hover:text-dim">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
@@ -343,43 +343,43 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
           {/* Body — two panels */}
           <div className="flex flex-1 overflow-hidden">
             {/* Left panel */}
-            <div className="w-80 flex-shrink-0 border-r border-gray-200 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="w-80 flex-shrink-0 border-r border-edge overflow-y-auto px-6 py-5 space-y-5">
               <section>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Configurações gerais</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-faint mb-3">Configurações gerais</p>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Título do dashboard</label>
+                    <label className="block text-xs font-medium text-dim mb-1">Título do dashboard</label>
                     <input value={titulo} onChange={e => setTitulo(e.target.value)}
                       placeholder="Ex: Meteórico Julho 2026"
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                   </div>
                 </div>
               </section>
 
               <section>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Spreadsheet padrão</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-faint mb-3">Spreadsheet padrão</p>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Spreadsheet ID</label>
+                    <label className="block text-xs font-medium text-dim mb-1">Spreadsheet ID</label>
                     <input value={defaultSid} onChange={e => setDefaultSid(e.target.value)}
                       placeholder="ID da URL do Google Sheets"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">URL pubhtml</label>
+                    <label className="block text-xs font-medium text-dim mb-1">URL pubhtml</label>
                     <input value={defaultPub} onChange={e => setDefaultPub(e.target.value)}
                       placeholder="https://docs.google.com/..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
                   </div>
-                  <p className="text-xs text-gray-400">Campanhas sem spreadsheet própria herdam esta</p>
+                  <p className="text-xs text-faint">Campanhas sem spreadsheet própria herdam esta</p>
                   <button onClick={() => verifySheet('default')} disabled={verifyDefault.loading}
-                    className="px-3 py-1.5 text-xs font-medium border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition disabled:opacity-60">
+                    className="px-3 py-1.5 text-xs font-medium border border-edge-strong text-dim rounded-lg hover:bg-elevated transition disabled:opacity-60">
                     {verifyDefault.loading ? 'Verificando...' : '🔍 Verificar'}
                   </button>
                   {verifyDefault.columns.length > 0 && (
-                    <p className="text-xs text-emerald-600">✓ {verifyDefault.columns.slice(0, 4).join(', ')}...</p>
+                    <p className="text-xs text-emerald-400">✓ {verifyDefault.columns.slice(0, 4).join(', ')}...</p>
                   )}
-                  {verifyDefault.error && <p className="text-xs text-red-600">{verifyDefault.error}</p>}
+                  {verifyDefault.error && <p className="text-xs text-red-400">{verifyDefault.error}</p>}
                 </div>
               </section>
             </div>
@@ -387,7 +387,7 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
             {/* Right panel — campaigns */}
             <div className="flex-1 overflow-y-auto px-6 py-5">
               <div className="flex items-center justify-between mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Campanhas ({campanhas.length})</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-faint">Campanhas ({campanhas.length})</p>
                 <button onClick={openAddCamp}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 hover:bg-gray-700 text-white text-xs font-medium rounded-lg transition">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
@@ -396,32 +396,32 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
               </div>
 
               {campanhas.length === 0 && (
-                <div className="border-2 border-dashed border-gray-200 rounded-xl py-12 text-center">
-                  <p className="text-gray-400 text-sm">Nenhuma campanha adicionada</p>
+                <div className="border-2 border-dashed border-edge rounded-xl py-12 text-center">
+                  <p className="text-faint text-sm">Nenhuma campanha adicionada</p>
                   <button onClick={openAddCamp} className="mt-2 text-sm text-brand-600 hover:text-brand-700 font-medium">Adicionar primeira campanha →</button>
                 </div>
               )}
 
               <div className="space-y-2">
                 {campanhas.map((c, i) => (
-                  <div key={i} className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+                  <div key={i} className="flex items-center gap-3 bg-canvas border border-edge rounded-xl px-4 py-3">
                     <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: c.cor }} />
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 text-sm truncate">{c.nome}</p>
+                      <p className="font-medium text-ink text-sm truncate">{c.nome}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${c.objetivo === 'leads' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}`}>
                           {c.objetivo}
                         </span>
                         {c.tags && c.tags.length > 0 && (
-                          <span className="text-xs text-gray-400">{c.tags.join(', ')}</span>
+                          <span className="text-xs text-faint">{c.tags.join(', ')}</span>
                         )}
                       </div>
                     </div>
                     <div className="flex gap-1 flex-shrink-0">
-                      <button onClick={() => openEditCamp(i)} className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 rounded-lg transition">
+                      <button onClick={() => openEditCamp(i)} className="p-1.5 text-faint hover:text-dim hover:bg-elevated rounded-lg transition">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                       </button>
-                      <button onClick={() => removeCamp(i)} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                      <button onClick={() => removeCamp(i)} className="p-1.5 text-faint hover:text-red-400 hover:bg-red-500/10 rounded-lg transition">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                       </button>
                     </div>
@@ -432,10 +432,10 @@ export default function DashboardModal({ clienteId, dashboard, campanhas: initia
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 flex-shrink-0">
-            {erro && <p className="text-sm text-red-600">{erro}</p>}
+          <div className="flex items-center justify-between px-6 py-4 border-t border-edge flex-shrink-0">
+            {erro && <p className="text-sm text-red-400">{erro}</p>}
             <div className="flex gap-3 ml-auto">
-              <button onClick={onCancel} className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+              <button onClick={onCancel} className="px-4 py-2 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition">Cancelar</button>
               <button onClick={handleSave} disabled={saving} className="px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-60">
                 {saving ? 'Salvando...' : 'Salvar dashboard'}
               </button>
@@ -476,44 +476,44 @@ function SpreadsheetSection({ title, tagColor, hasDefault, useDefault, onToggleD
         {hasDefault && (
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={useDefault} onChange={e => onToggleDefault(e.target.checked)} className="rounded" />
-            <span className="text-xs text-gray-600">Usar spreadsheet padrão do dashboard</span>
+            <span className="text-xs text-dim">Usar spreadsheet padrão do dashboard</span>
           </label>
         )}
         {!useDefault && (
           <>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Spreadsheet ID</label>
+              <label className="block text-xs font-medium text-dim mb-1">Spreadsheet ID</label>
               <input value={spreadsheetId} onChange={e => onSpreadsheetId(e.target.value)}
                 placeholder="ID da URL do Google Sheets"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">URL pubhtml</label>
+              <label className="block text-xs font-medium text-dim mb-1">URL pubhtml</label>
               <input value={pubUrl} onChange={e => onPubUrl(e.target.value)}
                 placeholder="https://docs.google.com/..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
           </>
         )}
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">GID da aba</label>
+          <label className="block text-xs font-medium text-dim mb-1">GID da aba</label>
           <input value={gid} onChange={e => onGid(e.target.value)}
             placeholder="Ex: 733333918"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
         </div>
         <button onClick={onVerify} disabled={verify.loading}
-          className="px-3 py-1.5 text-xs font-medium border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition disabled:opacity-60">
+          className="px-3 py-1.5 text-xs font-medium border border-edge-strong text-dim rounded-lg hover:bg-elevated transition disabled:opacity-60">
           {verify.loading ? 'Verificando...' : '🔍 Verificar GID'}
         </button>
         {verify.columns.length > 0 && (
-          <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-            <p className="text-xs text-green-700 font-medium">✓ Planilha acessível</p>
-            <p className="text-xs text-green-600 mt-0.5">Colunas: {verify.columns.slice(0, 5).join(', ')}{verify.columns.length > 5 ? '...' : ''}</p>
+          <div className="bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
+            <p className="text-xs text-green-400 font-medium">✓ Planilha acessível</p>
+            <p className="text-xs text-green-400 mt-0.5">Colunas: {verify.columns.slice(0, 5).join(', ')}{verify.columns.length > 5 ? '...' : ''}</p>
           </div>
         )}
         {verify.error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-            <p className="text-xs text-red-700">✗ {verify.error}</p>
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <p className="text-xs text-red-400">✗ {verify.error}</p>
           </div>
         )}
       </div>

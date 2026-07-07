@@ -1,0 +1,425 @@
+import { NextRequest, NextResponse } from 'next/server'
+import Papa from 'papaparse'
+import { createServerClient } from '@/lib/supabase-server'
+import type { DailyRow, Totals, GroupedMetrics, Vertical, Dashboard, VerticalResult, LeadRow } from '@/types/index'
+
+export const dynamic = 'force-dynamic'
+
+const ALIASES: Record<string, string[]> = {
+  // ─── spend: Meta usa "Spend (Cost, Amount Spent)", Google usa "Cost (Spend, Amount Spent)"
+  spend: [
+    'spend (cost, amount spent)',
+    'cost (spend, amount spent)',
+    'cost',
+    'spend',
+    'investimento',
+    'amount spent',
+  ],
+  // ─── leads: Meta usa "Results", Google usa "Conversions"
+  leads: [
+    'results',
+    'conversions',
+    'conversion completions',
+    'action leads',
+    'leads',
+    'resultados',
+  ],
+  impressions:  ['impressions', 'impressões'],
+  reach:        ['reach', 'reach (estimate)', 'reach (estimated)', 'alcance'],
+  // ─── clicks: Meta usa "Action Link Clicks", Google usa "Clicks"
+  linkClicks:   ['action link clicks', 'clicks', 'link clicks', 'cliques'],
+  // ─── page views: Meta tem, Google pmax/search não tem — ok retornar null
+  pageViews:    ['action landing page views', 'action landing page view', 'page views'],
+  campaignName: ['campaign name', 'nome da campanha'],
+  adsetName:    ['adset name', 'ad group name', 'conjunto'],
+  adName:       ['ad name', 'anúncio', 'criativo'],
+  instagramUrl: ['instagram permalink url', 'instagram permalink'],
+  date:         ['date', 'date (segment)', 'day', 'data', 'dia'],
+}
+
+const LEAD_ALIASES: Record<string, string[]> = {
+  data:         ['data', 'date', 'timestamp', 'criado em', 'created at', 'created_at', 'dia'],
+  utm_source:   ['utm_source', 'utm source', 'utmsource', 'origem do lead', 'source'],
+  utm_campaign: ['utm_campaign', 'utm campaign', 'utmcampaign', 'campanha', 'campaign'],
+  utm_content:  ['utm_content', 'utm content', 'utmcontent', 'conteúdo', 'content'],
+}
+
+function resolveColumns(headers: string[]): Record<string, string> {
+  const map: Record<string, string> = {}
+  // Iterar por aliases PRIMEIRO garante ordem determinística:
+  // o alias mais específico (índice 0) tem prioridade sobre aliases genéricos
+  const headersLower = headers.map(h => h.toLowerCase().trim())
+  for (const [field, aliases] of Object.entries(ALIASES)) {
+    for (const alias of aliases) {
+      const idx = headersLower.indexOf(alias.toLowerCase().trim())
+      if (idx !== -1) {
+        map[field] = headers[idx]
+        break
+      }
+    }
+  }
+  return map
+}
+
+function resolveLeadColumns(headers: string[]): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const [field, aliases] of Object.entries(LEAD_ALIASES)) {
+    for (const h of headers) {
+      if (aliases.some(a => h.toLowerCase().trim() === a.toLowerCase().trim())) {
+        map[field] = h; break
+      }
+    }
+  }
+  return map
+}
+
+function normalizeDate(raw: string): string {
+  if (!raw) return ''
+  const s = raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+  return s
+}
+
+function safeDiv(a: number, b: number): number | null { return b > 0 ? a / b : null }
+
+async function fetchCSV(spreadsheetId: string, gid: string): Promise<Record<string, string>[]> {
+  if (!spreadsheetId || !gid) return []
+  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return []
+    const text = await res.text()
+    const result = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true })
+    return result.data
+  } catch { return [] }
+}
+
+function parseRows(source: Record<string, string>[]): DailyRow[] {
+  if (!source.length) return []
+  const cols = resolveColumns(Object.keys(source[0]))
+  const num = (row: Record<string, string>, f: string) => {
+    const col = cols[f]; if (!col) return 0
+    return parseFloat((row[col] ?? '').replace(/,/g, '.').replace(/[^0-9.-]/g, '')) || 0
+  }
+  const str = (row: Record<string, string>, f: string) => { const col = cols[f]; return col ? (row[col] ?? '') : '' }
+  return source.map(row => ({
+    date: normalizeDate(str(row, 'date')), spend: num(row, 'spend'), leads: num(row, 'leads'),
+    impressions: num(row, 'impressions'), reach: num(row, 'reach'), linkClicks: num(row, 'linkClicks'),
+    pageViews: num(row, 'pageViews'), conversions: num(row, 'conversions'),
+    campaignName: str(row, 'campaignName'), adsetName: str(row, 'adsetName'),
+    adName: str(row, 'adName'), instagramUrl: str(row, 'instagramUrl'),
+  }))
+}
+
+function aggregateByDate(rows: DailyRow[]): DailyRow[] {
+  const map = new Map<string, DailyRow>()
+  for (const r of rows) {
+    const e = map.get(r.date)
+    if (e) {
+      e.spend += r.spend; e.leads += r.leads; e.impressions += r.impressions
+      e.reach += r.reach; e.linkClicks += r.linkClicks; e.pageViews += r.pageViews; e.conversions += r.conversions
+    } else map.set(r.date, { ...r })
+  }
+  return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function calcTotals(rows: DailyRow[]): Totals {
+  const spend = rows.reduce((s, r) => s + r.spend, 0)
+  const leads = rows.reduce((s, r) => s + r.leads, 0)
+  const impressions = rows.reduce((s, r) => s + r.impressions, 0)
+  const reach = rows.reduce((s, r) => s + r.reach, 0)
+  const linkClicks = rows.reduce((s, r) => s + r.linkClicks, 0)
+  const pageViews = rows.reduce((s, r) => s + r.pageViews, 0)
+  const conversions = rows.reduce((s, r) => s + r.conversions, 0)
+  return {
+    spend, leads, impressions, reach, linkClicks, pageViews, conversions,
+    cpl: safeDiv(spend, leads), cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
+    ctr: safeDiv(linkClicks, impressions), cpc: safeDiv(spend, linkClicks),
+    connectRate: safeDiv(pageViews, linkClicks), conversaoLP: safeDiv(leads, pageViews),
+  }
+}
+
+const emptyTotals = (): Totals => ({
+  spend: 0, leads: 0, impressions: 0, reach: 0, linkClicks: 0, pageViews: 0, conversions: 0,
+  cpl: null, cpm: null, ctr: null, cpc: null, connectRate: null, conversaoLP: null,
+})
+
+function groupBy(rows: DailyRow[], key: keyof DailyRow, limit = 100): GroupedMetrics[] {
+  const map = new Map<string, Omit<GroupedMetrics, 'cpl'|'cpm'|'ctr'|'cpc'|'connectRate'|'conversaoLP'>>()
+  for (const r of rows) {
+    const k = String(r[key] || '(sem nome)')
+    const cur = map.get(k) ?? { name: k, spend: 0, leads: 0, impressions: 0, linkClicks: 0, pageViews: 0 }
+    cur.spend      += r.spend;      cur.leads      += r.leads
+    cur.impressions += r.impressions; cur.linkClicks += r.linkClicks
+    cur.pageViews  += r.pageViews
+    map.set(k, cur)
+  }
+  return Array.from(map.values())
+    .map(m => ({
+      ...m,
+      cpl:         safeDiv(m.spend, m.leads),
+      cpm:         m.impressions > 0 ? (m.spend / m.impressions) * 1000 : null,
+      ctr:         safeDiv(m.linkClicks, m.impressions),
+      cpc:         safeDiv(m.spend, m.linkClicks),
+      connectRate: safeDiv(m.pageViews, m.linkClicks),
+      conversaoLP: safeDiv(m.leads, m.pageViews),
+    }))
+    .sort((a, b) => b.spend - a.spend)
+    .slice(0, limit)
+}
+
+function filterPeriod(rows: DailyRow[], start: string | null, end: string | null): DailyRow[] {
+  let r = rows
+  if (start) r = r.filter(row => row.date >= start)
+  if (end)   r = r.filter(row => row.date <= end)
+  return r
+}
+
+const isMetaSrc   = (s: string) => /facebook|instagram|fb\.com|meta|ads_fb|ads_ig|fbads/i.test(s)
+const isGoogleSrc = (s: string) => /google|adwords|cpc|ads_gl|trafego_search|trafego_pmax|pmax|gbraid|gclid|gad_source/i.test(s)
+
+// Extrai apenas YYYY-MM-DD de "2026-05-07 15:46:45" ou "07/05/2026 15:46"
+function normalizeLeadDate(raw: string): string {
+  if (!raw) return ''
+  const s = raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+  return s.slice(0, 10)
+}
+
+async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string | null, dateEnd: string | null): Promise<VerticalResult> {
+  const metaId    = v.meta_spreadsheet_id   || dash.default_spreadsheet_id
+  const googleId  = v.google_spreadsheet_id || dash.default_spreadsheet_id
+  const leadsId   = v.leads_spreadsheet_id  || dash.default_leads_spreadsheet_id || dash.default_spreadsheet_id
+
+  const pStart = v.periodo_inicio || dateStart
+  const pEnd   = v.periodo_fim    || dateEnd
+
+  // ── Classificadores de fonte (usados em Leads e para patch de Meta/Google) ──
+  const map = v.leads_mapeamento as Record<string, any> | null
+  const valoresMeta   = (map?.valores_meta   as string[] | undefined) ?? ['facebook', 'meta_ads', 'ads_fb', 'ads_ig', 'meta']
+  const valoresGoogle = (map?.valores_google as string[] | undefined) ?? ['google', 'trafego_search', 'trafego_pmax', 'pmax']
+  const isMeta   = (s: string) => valoresMeta.some(vv   => s.toLowerCase().includes(vv.toLowerCase()))
+  const isGoogle = (s: string) => valoresGoogle.some(vv => s.toLowerCase().includes(vv.toLowerCase()))
+
+  // ── Fetch paralelo: Meta + Leads + cada Google GID ────────────────────────
+  const googleGids      = (v.google_gids ?? []).filter(Boolean)
+  const hasMetaConfig   = !!(dash.tem_meta   && v.meta_gid && metaId)
+  const hasGoogleConfig = !!(dash.tem_google && googleGids.length > 0 && googleId)
+  const hasLeadsConfig  = !!(v.leads_gid && leadsId)
+
+  const [metaRaw, leadsRaw, ...googleRawArrays] = await Promise.all([
+    hasMetaConfig   ? fetchCSV(metaId!,   v.meta_gid!)          : Promise.resolve([]),
+    hasLeadsConfig  ? fetchCSV(leadsId!,  v.leads_gid!)         : Promise.resolve([]),
+    ...googleGids.map(gid => hasGoogleConfig ? fetchCSV(googleId!, gid) : Promise.resolve([])),
+  ])
+
+  // ── Leads — processar ANTES de Meta/Google para poder fazer patch ─────────
+  let leadsResult: VerticalResult['leads'] = null
+  let metaLeadsByDate:   Record<string, number> = {}
+  let googleLeadsByDate: Record<string, number> = {}
+  let totalMetaLeads   = 0
+  let totalGoogleLeads = 0
+  const hasLeadsData = hasLeadsConfig && leadsRaw.length > 0
+
+  if (hasLeadsData) {
+    const headers  = Object.keys(leadsRaw[0])
+    const leadCols = resolveLeadColumns(headers)
+    const strCol   = (row: Record<string, string>, f: string) => { const c = leadCols[f]; return c ? (row[c] ?? '') : '' }
+
+    const findCol = (name: string) => headers.find(h => h.toLowerCase().trim() === name.toLowerCase().trim())
+    const nomeCol    = findCol('Nome')
+    const fluxoCol   = map?.coluna_vertical   || v.leads_coluna_vertical || findCol('Nome do Fluxo') || ''
+    const origemCol  = map?.coluna_origem      || findCol('Origem do Lead') || ''
+    const mediumCol  = findCol('UTM Medium')   || ''
+    const dataCol    = map?.coluna_data        || findCol('Data/Hora Captura') || ''
+    const publicoCol = map?.coluna_utm_publico || ''
+    const anuncioCol = map?.coluna_utm_anuncio || ''
+
+    let filtered = leadsRaw
+    if (fluxoCol) {
+      const sub = (v.leads_substring ?? '').toLowerCase().trim()
+      filtered = sub
+        ? leadsRaw.filter(row => (row[fluxoCol] ?? '').toLowerCase().includes(sub))
+        : leadsRaw
+    }
+
+    const rows: LeadRow[] = filtered.map(row => {
+      const origem  = origemCol ? (row[origemCol] ?? '') : ''
+      const utmSrc  = strCol(row, 'utm_source')
+      const utmMed  = mediumCol ? (row[mediumCol] ?? '') : ''
+      const combined = [origem, utmSrc, utmMed].filter(Boolean).join(' ')
+      return {
+        data:            dataCol   ? (row[dataCol]   ?? '') : strCol(row, 'data'),
+        nome:            nomeCol   ? (row[nomeCol]   ?? '') : '',
+        nome_fluxo:      fluxoCol  ? (row[fluxoCol]  ?? '') : '',
+        origem,
+        utm_source:      utmSrc,
+        utm_medium:      utmMed,
+        utm_campaign:    anuncioCol ? (row[anuncioCol] ?? '') : strCol(row, 'utm_campaign'),
+        utm_content:     publicoCol ? (row[publicoCol] ?? '') : strCol(row, 'utm_content'),
+        source_combined: combined,
+      }
+    })
+
+    // ── Aplicar filtro de período nas rows de leads ──────────────────────────
+    // rows = todas as linhas filtradas por vertical/substring (sem corte de data)
+    // periodRows = filtradas TAMBÉM pelo período selecionado no topo da página
+    let periodRows = rows
+    if (pStart) periodRows = periodRows.filter(r => { const d = normalizeLeadDate(r.data); return !!d && d >= pStart! })
+    if (pEnd)   periodRows = periodRows.filter(r => { const d = normalizeLeadDate(r.data); return !!d && d <= pEnd! })
+
+    const metaCount   = periodRows.filter(r => isMeta(r.source_combined)).length
+    const googleCount = periodRows.filter(r => isGoogle(r.source_combined)).length
+    const orgCount    = periodRows.length - metaCount - googleCount
+
+    // Agrupar leads por data — usando periodRows (já filtradas pelo período)
+    for (const lead of periodRows) {
+      const d = normalizeLeadDate(lead.data)
+      if (!d) continue
+      if (isMeta(lead.source_combined))   metaLeadsByDate[d]   = (metaLeadsByDate[d]   ?? 0) + 1
+      if (isGoogle(lead.source_combined)) googleLeadsByDate[d] = (googleLeadsByDate[d] ?? 0) + 1
+    }
+    totalMetaLeads   = metaCount   // leads do PERÍODO (mesma janela do stract)
+    totalGoogleLeads = googleCount // leads do PERÍODO (mesma janela do stract)
+
+    console.log(`[LEADS][${v.nome}] raw=${leadsRaw.length} vertical=${rows.length} periodo=${periodRows.length} meta=${metaCount} google=${googleCount} organico=${orgCount}`)
+
+    leadsResult = {
+      rows: periodRows.slice(0, 200),
+      total: periodRows.length,
+      por_fonte: { meta: metaCount, google: googleCount, organico: orgCount },
+      _debug_leads: {
+        raw: leadsRaw.length,
+        filtrado_vertical: rows.length,    // sem corte de data (para auditoria de origem)
+        filtrado_periodo:  periodRows.length, // com corte de data
+        fluxoCol, origemCol,
+        substring: v.leads_substring ?? '',
+        metaCount, googleCount, orgCount,
+        amostras: periodRows.slice(0, 2).map(r => ({ fluxo: r.nome_fluxo, origem: r.origem, combined: r.source_combined }))
+      }
+    } as any
+  }
+
+  // ── Meta — parseRows + patch de leads/CPL com dados da planilha ───────────
+  let metaResult: VerticalResult['meta'] = null
+  let debugMetaHeaders: string[] = []
+  let debugMetaRows = 0
+  if (hasMetaConfig) {
+    debugMetaHeaders = metaRaw.length > 0 ? Object.keys(metaRaw[0]).slice(0, 8) : []
+    let rows = parseRows(metaRaw).filter(r => r.spend > 0)
+    if (v.meta_tags?.length) {
+      rows = rows.filter(r => v.meta_tags!.some(t => r.campaignName.toLowerCase().includes(t.toLowerCase())))
+    }
+    rows = filterPeriod(rows, pStart, pEnd)
+    const agg = aggregateByDate(rows)
+    debugMetaRows = agg.length
+
+    // Se planilha de Leads configurada: substituir leads/CPL/convLP pelos dados reais
+    let finalRows = agg
+    let finalTotals = calcTotals(agg)
+    if (hasLeadsData) {
+      finalRows = agg.map(r => ({ ...r, leads: metaLeadsByDate[r.date] ?? 0 }))
+      const strTotals = finalTotals
+      finalTotals = {
+        ...strTotals,
+        leads:       totalMetaLeads,
+        cpl:         safeDiv(strTotals.spend, totalMetaLeads),
+        conversaoLP: safeDiv(totalMetaLeads, strTotals.pageViews),
+      }
+    }
+    console.log(`[META][${v.nome}] gid=${v.meta_gid} raw=${metaRaw.length} rows=${rows.length} spend=${finalTotals.spend.toFixed(2)} leads=${finalTotals.leads}`)
+    metaResult = { rows: finalRows, totals: finalTotals, byCampaign: groupBy(rows, 'campaignName'), byAdset: groupBy(rows, 'adsetName'), byAd: groupBy(rows, 'adName') }
+  }
+
+  // ── Google — cada GID parseado + patch de leads/CPL ──────────────────────
+  let googleResult: VerticalResult['google'] = null
+  let debugGoogleHeaders: string[] = []
+  let debugGoogleRows = 0
+  if (hasGoogleConfig) {
+    debugGoogleHeaders = googleRawArrays.find(a => a.length > 0)
+      ? Object.keys(googleRawArrays.find(a => a.length > 0)![0]).slice(0, 8) : []
+    googleRawArrays.forEach((arr, i) => {
+      console.log(`[GOOGLE][${v.nome}] gid=${googleGids[i]} raw=${arr.length}`)
+    })
+
+    let rows = googleRawArrays.flatMap(arr => parseRows(arr)).filter(r => r.spend > 0)
+    rows = filterPeriod(rows, pStart, pEnd)
+    const agg = aggregateByDate(rows)
+    debugGoogleRows = agg.length
+
+    let finalRows = agg
+    let finalTotals = calcTotals(agg)
+    if (hasLeadsData) {
+      finalRows = agg.map(r => ({ ...r, leads: googleLeadsByDate[r.date] ?? 0 }))
+      const strTotals = finalTotals
+      finalTotals = {
+        ...strTotals,
+        leads:       totalGoogleLeads,
+        cpl:         safeDiv(strTotals.spend, totalGoogleLeads),
+        conversaoLP: safeDiv(totalGoogleLeads, strTotals.pageViews),
+      }
+    }
+    console.log(`[GOOGLE][${v.nome}] merged rows=${rows.length} spend=${finalTotals.spend.toFixed(2)} leads=${finalTotals.leads}`)
+    googleResult = { rows: finalRows, totals: finalTotals, byCampaign: groupBy(rows, 'campaignName'), byAdset: groupBy(rows, 'adsetName'), byAd: groupBy(rows, 'adName') }
+  }
+
+  return {
+    slug: v.slug, nome: v.nome, cor: v.cor,
+    meta: metaResult, google: googleResult, leads: leadsResult,
+    _debug: {
+      spreadsheetId:      metaId ?? null,
+      leadsSpreadsheetId: leadsId ?? null,
+      metaGid:            v.meta_gid ?? null,
+      googleGids:         v.google_gids ?? null,
+      leadsGid:           v.leads_gid ?? null,
+      metaHeaders:        debugMetaHeaders,
+      googleHeaders:      debugGoogleHeaders,
+      metaRowCount:       debugMetaRows,
+      googleRowCount:     debugGoogleRows,
+      // Conflito 1: Google usa o mesmo GID do Meta (lê dados Meta como Google)
+      // Conflito 2: Google usa o mesmo GID dos Leads
+      gidConflict:
+        (v.meta_gid && v.google_gids?.includes(v.meta_gid))
+          ? `⚠️ GID ${v.meta_gid} está em meta_gid E em google_gids — Google está lendo dados do Meta`
+          : (v.leads_gid && v.google_gids?.includes(v.leads_gid))
+            ? `⚠️ GID ${v.leads_gid} está em google_gids E em leads_gid`
+            : null,
+    }
+  }
+}
+
+export async function GET(req: NextRequest, { params }: { params: { dashboardId: string } }) {
+  const { searchParams } = new URL(req.url)
+  const verticalSlug = searchParams.get('vertical')
+  const periodo      = searchParams.get('periodo') ?? 'all'
+  const inicioParam  = searchParams.get('inicio')
+  const fimParam     = searchParams.get('fim')
+
+  const fmt = (d: Date) => d.toISOString().slice(0, 10)
+  const today = new Date()
+  let dateStart: string | null = null
+  let dateEnd:   string | null = null
+
+  if (periodo === '7d')  { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 6);  dateStart = fmt(s) }
+  if (periodo === '30d') { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 29); dateStart = fmt(s) }
+  if (periodo === 'custom' && inicioParam && fimParam) { dateStart = inicioParam; dateEnd = fimParam }
+
+  const supabase = createServerClient()
+  const [dashRes, vertsRes] = await Promise.all([
+    (supabase.from('dashboards') as any).select('*').eq('id', params.dashboardId).single(),
+    (supabase.from('verticais')  as any).select('*').eq('dashboard_id', params.dashboardId).order('ordem', { ascending: true }),
+  ])
+
+  if (!dashRes.data) return NextResponse.json({ error: 'Dashboard não encontrado' }, { status: 404 })
+
+  const dash: Dashboard = dashRes.data
+  let verts: Vertical[] = vertsRes.data ?? []
+  if (verticalSlug) verts = verts.filter(v => v.slug === verticalSlug)
+
+  const verticais = await Promise.all(verts.map(v => fetchVerticalData(v, dash, dateStart, dateEnd)))
+  return NextResponse.json({ verticais })
+}

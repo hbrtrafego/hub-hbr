@@ -113,16 +113,16 @@ export default function NovoDashboardModal({ clienteId, onSave, onCancel }: Prop
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-edge">
           <div>
-            <h2 className="font-semibold text-gray-900">Novo Dashboard</h2>
-            <p className="text-xs text-gray-400 mt-0.5 uppercase tracking-wide font-medium">
+            <h2 className="font-semibold text-ink">Novo Dashboard</h2>
+            <p className="text-xs text-faint mt-0.5 uppercase tracking-wide font-medium">
               Passo {step} de 3 — {step === 1 ? 'Tipo' : step === 2 ? 'Meta Ads' : 'Planilhas'}
             </p>
           </div>
-          <button onClick={onCancel} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onCancel} className="text-faint hover:text-dim">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
@@ -133,31 +133,31 @@ export default function NovoDashboardModal({ clienteId, onSave, onCancel }: Prop
             <div className="space-y-5">
               {/* Tipo */}
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Tipo de dashboard</label>
+                <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-3">Tipo de dashboard</label>
                 <button
                   type="button"
                   onClick={() => set('tipo', 'leads')}
-                  className={`w-full text-left p-4 rounded-xl border-2 transition ${form.tipo === 'leads' ? 'border-orange-500 bg-orange-50' : 'border-gray-200 hover:border-gray-300'}`}
+                  className={`w-full text-left p-4 rounded-xl border-2 transition ${form.tipo === 'leads' ? 'border-orange-500 bg-orange-50' : 'border-edge hover:border-edge-strong'}`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${form.tipo === 'leads' ? 'bg-orange-500' : 'bg-gray-100'}`}>
-                      <svg className={`w-4 h-4 ${form.tipo === 'leads' ? 'text-white' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${form.tipo === 'leads' ? 'bg-orange-500' : 'bg-elevated'}`}>
+                      <svg className={`w-4 h-4 ${form.tipo === 'leads' ? 'text-white' : 'text-faint'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                     </div>
                     <div>
-                      <p className="font-semibold text-gray-900 text-sm">Captação de Leads</p>
-                      <p className="text-xs text-gray-400 mt-0.5">KPIs: Investimento, Leads, CPL Pago / Orgânico</p>
+                      <p className="font-semibold text-ink text-sm">Captação de Leads</p>
+                      <p className="text-xs text-faint mt-0.5">KPIs: Investimento, Leads, CPL Pago / Orgânico</p>
                     </div>
                   </div>
                 </button>
               </div>
               {/* Título */}
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Título do dashboard</label>
+                <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-1.5">Título do dashboard</label>
                 <input
                   value={form.titulo}
                   onChange={e => set('titulo', e.target.value)}
                   placeholder="Ex: Meteórico Julho"
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                  className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent"
                 />
               </div>
             </div>
@@ -167,29 +167,29 @@ export default function NovoDashboardModal({ clienteId, onSave, onCancel }: Prop
           {step === 2 && (
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">ID da conta de anúncios Meta</label>
+                <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-1.5">ID da conta de anúncios Meta</label>
                 <input
                   value={form.meta_account_id}
                   onChange={e => set('meta_account_id', e.target.value)}
                   placeholder="Ex: 1234567890"
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                 />
-                <p className="text-xs text-gray-400 mt-1">Somente o número, sem <code className="bg-gray-100 px-1 rounded">act_</code></p>
+                <p className="text-xs text-faint mt-1">Somente o número, sem <code className="bg-elevated px-1 rounded">act_</code></p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Tags de filtro de campanha</label>
+                <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-1.5">Tags de filtro de campanha</label>
                 <div className="flex gap-2">
                   <input
                     value={tagInput}
                     onChange={e => setTagInput(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())}
                     placeholder="Ex: [NWB]"
-                    className="flex-1 px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                    className="flex-1 px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                   />
                   <button onClick={addTag} type="button" className="px-3 py-2.5 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition text-sm font-medium">+</button>
                 </div>
-                <p className="text-xs text-gray-400 mt-1">Sem tags → busca todas as campanhas da conta</p>
+                <p className="text-xs text-faint mt-1">Sem tags → busca todas as campanhas da conta</p>
                 {form.meta_tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {form.meta_tags.map(t => (
@@ -204,14 +204,14 @@ export default function NovoDashboardModal({ clienteId, onSave, onCancel }: Prop
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Período início</label>
+                  <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-1.5">Período início</label>
                   <input type="date" value={form.meta_periodo_inicio} onChange={e => set('meta_periodo_inicio', e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Período fim</label>
+                  <label className="block text-xs font-semibold text-faint uppercase tracking-wide mb-1.5">Período fim</label>
                   <input type="date" value={form.meta_periodo_fim} onChange={e => set('meta_periodo_fim', e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    className="w-full px-3 py-2.5 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
               </div>
             </div>
@@ -222,99 +222,99 @@ export default function NovoDashboardModal({ clienteId, onSave, onCancel }: Prop
             <div className="space-y-6">
               {/* Stract */}
               <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-dim mb-3 flex items-center gap-2">
                   <span className="w-5 h-5 rounded bg-blue-100 text-blue-700 text-xs flex items-center justify-center font-bold">S</span>
                   fb_report (Meta Ads Stract)
                 </h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Spreadsheet ID</label>
+                    <label className="block text-xs font-medium text-faint mb-1">Spreadsheet ID</label>
                     <input value={form.stract_spreadsheet_id} onChange={e => set('stract_spreadsheet_id', e.target.value)}
                       placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
-                    <p className="text-xs text-gray-400 mt-0.5">ID da URL: docs.google.com/spreadsheets/d/<strong>[ID]</strong>/edit</p>
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    <p className="text-xs text-faint mt-0.5">ID da URL: docs.google.com/spreadsheets/d/<strong>[ID]</strong>/edit</p>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">GID da aba</label>
+                    <label className="block text-xs font-medium text-faint mb-1">GID da aba</label>
                     <input value={form.stract_gid} onChange={e => set('stract_gid', e.target.value)}
                       placeholder="Ex: 733333918"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">URL de publicação (pubhtml)</label>
+                    <label className="block text-xs font-medium text-faint mb-1">URL de publicação (pubhtml)</label>
                     <input value={form.stract_pub_url} onChange={e => set('stract_pub_url', e.target.value)}
                       placeholder="https://docs.google.com/spreadsheets/d/.../pubhtml"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
-                    <p className="text-xs text-gray-400 mt-0.5">Arquivo → Publicar na web → cole a URL aqui</p>
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    <p className="text-xs text-faint mt-0.5">Arquivo → Publicar na web → cole a URL aqui</p>
                   </div>
                   <button onClick={() => verifySheet('stract')} disabled={verify.stract.loading}
                     className="px-3 py-1.5 text-xs font-medium border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition disabled:opacity-60">
                     {verify.stract.loading ? 'Verificando...' : '🔍 Verificar planilha'}
                   </button>
                   {verify.stract.columns.length > 0 && (
-                    <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-                      <p className="text-xs text-green-700 font-medium">✓ Planilha acessível — colunas encontradas:</p>
-                      <p className="text-xs text-green-600 mt-0.5">{verify.stract.columns.slice(0, 8).join(', ')}{verify.stract.columns.length > 8 ? '...' : ''}</p>
+                    <div className="bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
+                      <p className="text-xs text-green-400 font-medium">✓ Planilha acessível — colunas encontradas:</p>
+                      <p className="text-xs text-green-400 mt-0.5">{verify.stract.columns.slice(0, 8).join(', ')}{verify.stract.columns.length > 8 ? '...' : ''}</p>
                     </div>
                   )}
-                  {verify.stract.error && <p className="text-xs text-red-600">{verify.stract.error}</p>}
+                  {verify.stract.error && <p className="text-xs text-red-400">{verify.stract.error}</p>}
                 </div>
               </div>
 
               {/* Acomp */}
               <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-dim mb-3 flex items-center gap-2">
                   <span className="w-5 h-5 rounded bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-bold">A</span>
                   Acompanhamento (leads diários)
                 </h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Spreadsheet ID</label>
+                    <label className="block text-xs font-medium text-faint mb-1">Spreadsheet ID</label>
                     <input value={form.acomp_spreadsheet_id} onChange={e => set('acomp_spreadsheet_id', e.target.value)}
                       placeholder="ID da planilha de acompanhamento"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">GID da aba</label>
+                    <label className="block text-xs font-medium text-faint mb-1">GID da aba</label>
                     <input value={form.acomp_gid} onChange={e => set('acomp_gid', e.target.value)}
                       placeholder="Ex: 0"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">URL de publicação (pubhtml)</label>
+                    <label className="block text-xs font-medium text-faint mb-1">URL de publicação (pubhtml)</label>
                     <input value={form.acomp_pub_url} onChange={e => set('acomp_pub_url', e.target.value)}
                       placeholder="https://docs.google.com/spreadsheets/d/.../pubhtml"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                      className="w-full px-3 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                   </div>
                   <button onClick={() => verifySheet('acomp')} disabled={verify.acomp.loading}
-                    className="px-3 py-1.5 text-xs font-medium border border-purple-300 text-purple-700 rounded-lg hover:bg-purple-50 transition disabled:opacity-60">
+                    className="px-3 py-1.5 text-xs font-medium border border-purple-300 text-purple-700 rounded-lg hover:bg-purple-500/10 transition disabled:opacity-60">
                     {verify.acomp.loading ? 'Verificando...' : '🔍 Verificar planilha'}
                   </button>
                   {verify.acomp.columns.length > 0 && (
-                    <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-                      <p className="text-xs text-green-700 font-medium">✓ Planilha acessível — colunas encontradas:</p>
-                      <p className="text-xs text-green-600 mt-0.5">{verify.acomp.columns.slice(0, 8).join(', ')}{verify.acomp.columns.length > 8 ? '...' : ''}</p>
+                    <div className="bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
+                      <p className="text-xs text-green-400 font-medium">✓ Planilha acessível — colunas encontradas:</p>
+                      <p className="text-xs text-green-400 mt-0.5">{verify.acomp.columns.slice(0, 8).join(', ')}{verify.acomp.columns.length > 8 ? '...' : ''}</p>
                     </div>
                   )}
-                  {verify.acomp.error && <p className="text-xs text-red-600">{verify.acomp.error}</p>}
+                  {verify.acomp.error && <p className="text-xs text-red-400">{verify.acomp.error}</p>}
                 </div>
               </div>
             </div>
           )}
 
-          {erro && <p className="text-sm text-red-600 mt-4">{erro}</p>}
+          {erro && <p className="text-sm text-red-400 mt-4">{erro}</p>}
         </div>
 
         {/* Footer */}
-        <div className="flex gap-3 px-6 py-4 border-t border-gray-200">
+        <div className="flex gap-3 px-6 py-4 border-t border-edge">
           {step > 1 ? (
             <button onClick={() => setStep(s => s - 1)}
-              className="flex items-center gap-1.5 px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">
+              className="flex items-center gap-1.5 px-4 py-2 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition">
               ← Voltar
             </button>
           ) : (
             <button onClick={onCancel}
-              className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">
+              className="px-4 py-2 border border-edge-strong text-dim text-sm font-medium rounded-lg hover:bg-elevated transition">
               Cancelar
             </button>
           )}

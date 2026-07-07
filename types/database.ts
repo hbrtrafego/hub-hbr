@@ -6,6 +6,7 @@ export interface Profile {
   id: string
   nome: string
   cargo: string | null
+  area: string | null   // 'Tráfego' | 'Design' | 'Social' | 'Head'
   avatar_url: string | null
   created_at: string
 }
@@ -19,6 +20,7 @@ export interface Cliente {
   desde: string | null
   responsavel_id: string | null
   avatar_url: string | null
+  share_token: string | null   // UUID — public dashboard link
   created_at: string
   updated_at: string
   responsavel?: Profile

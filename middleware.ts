@@ -24,15 +24,21 @@ export async function middleware(req: NextRequest) {
 
   const { data: { session } } = await supabase.auth.getSession()
 
-  const isAuthRoute = req.nextUrl.pathname.startsWith('/login') ||
+  const isAuthRoute   = req.nextUrl.pathname.startsWith('/login') ||
     req.nextUrl.pathname.startsWith('/auth/callback')
 
-  if (!session && !isAuthRoute) {
+  // Public share routes — no login required
+  // /compartilhar/ = the public page
+  // /api/dashboard/ = the data API called by DashboardView from the public page
+  const isPublicRoute = req.nextUrl.pathname.startsWith('/compartilhar/') ||
+    req.nextUrl.pathname.startsWith('/api/dashboard/')
+
+  if (!session && !isAuthRoute && !isPublicRoute) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
   if (session && req.nextUrl.pathname === '/login') {
-    return NextResponse.redirect(new URL('/clientes', req.url))
+    return NextResponse.redirect(new URL('/home', req.url))
   }
 
   return res

@@ -4,7 +4,7 @@ import type { Cliente } from '@/types/database'
 
 const plataformaColors: Record<string, string> = {
   'Meta Ads': 'bg-blue-100 text-blue-700',
-  'Google Ads': 'bg-green-100 text-green-700',
+  'Google Ads': 'bg-green-100 text-green-400',
   'TikTok Ads': 'bg-pink-100 text-pink-700',
   'LinkedIn Ads': 'bg-indigo-100 text-indigo-700',
 }
@@ -23,7 +23,7 @@ export default function ClienteCard({ cliente }: { cliente: Cliente }) {
   return (
     <Link
       href={`/clientes/${cliente.id}`}
-      className="block bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md hover:border-gray-300 transition-all group"
+      className="block bg-card border border-edge rounded-xl p-5 hover:shadow-md hover:border-edge-strong transition-all group"
     >
       <div className="flex items-start gap-3">
         {/* Avatar */}
@@ -33,14 +33,14 @@ export default function ClienteCard({ cliente }: { cliente: Cliente }) {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold text-gray-900 text-sm truncate group-hover:text-brand-600 transition-colors">
+            <h3 className="font-semibold text-ink text-sm truncate group-hover:text-brand-600 transition-colors">
               {cliente.nome}
             </h3>
             <StatusBadge status={cliente.status} />
           </div>
 
           {cliente.nicho && (
-            <p className="text-xs text-gray-500 mt-0.5">{cliente.nicho}</p>
+            <p className="text-xs text-faint mt-0.5">{cliente.nicho}</p>
           )}
 
           {/* Plataformas */}
@@ -49,7 +49,7 @@ export default function ClienteCard({ cliente }: { cliente: Cliente }) {
               {cliente.plataformas.map((p) => (
                 <span
                   key={p}
-                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${plataformaColors[p] ?? 'bg-gray-100 text-gray-600'}`}
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${plataformaColors[p] ?? 'bg-elevated text-dim'}`}
                 >
                   {p}
                 </span>
@@ -58,12 +58,12 @@ export default function ClienteCard({ cliente }: { cliente: Cliente }) {
           )}
 
           {/* Responsável e data */}
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
-            <span className="text-xs text-gray-400">
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-edge">
+            <span className="text-xs text-faint">
               {cliente.responsavel?.nome ? `Resp.: ${cliente.responsavel.nome}` : 'Sem responsável'}
             </span>
             {cliente.desde && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-faint">
                 desde {new Date(cliente.desde + 'T00:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}
               </span>
             )}

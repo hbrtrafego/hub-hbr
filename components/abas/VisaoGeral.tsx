@@ -1,0 +1,316 @@
+'use client'
+
+import { RECHARTS_TOOLTIP } from '@/components/ui/DarkTooltip'
+import { BarChart, Bar, LineChart, Line, PieChart, Pie, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts'
+import type { Dashboard, VerticalResult, Totals, DailyRow } from '@/types/index'
+import TemporalMetrics from '@/components/abas/TemporalMetrics'
+
+const fmtBRL = (n: number | null | undefined) =>
+  n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const fmtNum = (n: number | null | undefined) =>
+  n == null ? '—' : Math.round(n).toLocaleString('pt-BR')
+
+function KpiBox({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="bg-card border border-edge rounded-xl p-4">
+      <p className="text-xs text-faint mb-1">{label}</p>
+      <p className="text-xl font-semibold text-ink">{value}</p>
+      {sub && <p className="text-xs text-faint mt-0.5">{sub}</p>}
+    </div>
+  )
+}
+
+// Agrega todos os rows diários de todas as verticais em um único array por data
+function aggregateAllRows(verticais: VerticalResult[]): DailyRow[] {
+  const map = new Map<string, DailyRow>()
+  for (const v of verticais) {
+    for (const r of [...(v.meta?.rows ?? []), ...(v.google?.rows ?? [])]) {
+      const e = map.get(r.date)
+      if (e) {
+        e.spend += r.spend; e.leads += r.leads; e.impressions += r.impressions
+        e.linkClicks += r.linkClicks; e.pageViews += r.pageViews
+      } else map.set(r.date, { ...r })
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function sumTotals(verticais: VerticalResult[], src: 'meta' | 'google' | 'both'): Totals {
+  let spend = 0, leads = 0, impressions = 0, reach = 0, linkClicks = 0, pageViews = 0, conversions = 0
+  for (const v of verticais) {
+    const sources = src === 'both' ? [v.meta, v.google] : src === 'meta' ? [v.meta] : [v.google]
+    for (const s of sources) {
+      if (!s) continue
+      spend += s.totals.spend; leads += s.totals.leads; impressions += s.totals.impressions
+      reach += s.totals.reach; linkClicks += s.totals.linkClicks; pageViews += s.totals.pageViews; conversions += s.totals.conversions
+    }
+  }
+  const safeDiv = (a: number, b: number) => b > 0 ? a / b : null
+  return {
+    spend, leads, impressions, reach, linkClicks, pageViews, conversions,
+    cpl: safeDiv(spend, leads), cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
+    ctr: safeDiv(linkClicks, impressions), cpc: safeDiv(spend, linkClicks),
+    connectRate: safeDiv(pageViews, linkClicks), conversaoLP: safeDiv(leads, pageViews),
+  }
+}
+
+interface Props {
+  dashboard: Dashboard
+  verticais: VerticalResult[]
+}
+
+export default function VisaoGeral({ dashboard, verticais }: Props) {
+  if (verticais.length === 0) {
+    return <div className="py-16 text-center text-faint text-sm">Nenhuma vertical configurada.</div>
+  }
+
+  const totals      = sumTotals(verticais, 'both')
+  const metaTotals  = dashboard.tem_meta   ? sumTotals(verticais, 'meta')   : null
+  const googleTotals = dashboard.tem_google ? sumTotals(verticais, 'google') : null
+  const ambas = dashboard.tem_meta && dashboard.tem_google
+
+  // Chart data: one bar per date, stacked by vertical
+  const allDates = Array.from(new Set(
+    verticais.flatMap(v => [
+      ...(v.meta?.rows.map(r => r.date)   ?? []),
+      ...(v.google?.rows.map(r => r.date) ?? []),
+    ])
+  )).sort()
+
+  const chartData = allDates.map(date => {
+    const entry: Record<string, unknown> = { date: date.slice(5) }
+    for (const v of verticais) {
+      const meta   = v.meta?.rows.find(r => r.date === date)?.spend   ?? 0
+      const google = v.google?.rows.find(r => r.date === date)?.spend ?? 0
+      entry[v.slug] = meta + google
+    }
+    return entry
+  })
+
+  // Table rows per vertical
+  const tableRows = verticais.map(v => {
+    const metaSpend   = v.meta?.totals.spend   ?? 0
+    const googleSpend = v.google?.totals.spend ?? 0
+    const metaLeads   = v.meta?.totals.leads   ?? 0
+    const googleLeads = v.google?.totals.leads ?? 0
+    const totalSpend  = metaSpend  + googleSpend
+    const totalLeads  = metaLeads  + googleLeads
+    const cpl = totalLeads > 0 ? totalSpend / totalLeads : null
+    return { v, metaSpend, googleSpend, totalSpend, metaLeads, googleLeads, totalLeads, cpl }
+  }).sort((a, b) => b.totalSpend - a.totalSpend)
+
+  const aggRows = aggregateAllRows(verticais)
+
+  return (
+    <div className="space-y-6">
+      {/* KPI linha 1 — totais */}
+      <div className="grid grid-cols-3 gap-4">
+        <KpiBox label="Invest. Total"  value={fmtBRL(totals.spend)} />
+        <KpiBox label="Leads Total"    value={fmtNum(totals.leads)} />
+        <KpiBox label="CPL Geral"      value={fmtBRL(totals.cpl)} />
+      </div>
+
+      {/* KPI linha 2 — por plataforma */}
+      {ambas && (
+        <div className="grid grid-cols-6 gap-3">
+          <KpiBox label="Invest. Meta"   value={fmtBRL(metaTotals?.spend)} />
+          <KpiBox label="Leads Meta"     value={fmtNum(metaTotals?.leads)} />
+          <KpiBox label="CPL Meta"       value={fmtBRL(metaTotals?.cpl)} />
+          <KpiBox label="Invest. Google" value={fmtBRL(googleTotals?.spend)} />
+          <KpiBox label="Leads Google"   value={fmtNum(googleTotals?.leads)} />
+          <KpiBox label="CPL Google"     value={fmtBRL(googleTotals?.cpl)} />
+        </div>
+      )}
+
+      {/* Temporal de Métricas — consolidado de todas as verticais */}
+      <TemporalMetrics rows={aggRows} totals={totals} showConnectRate={dashboard.tem_meta} />
+
+      {/* Stacked bar chart */}
+      {chartData.length > 1 && (
+        <div className="bg-card border border-edge rounded-xl p-4">
+          <p className="text-xs font-medium text-faint mb-3">Investimento diário por vertical</p>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f5" />
+              <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+              <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => `R$${Math.round(v / 1000)}k`} />
+              <Tooltip {...RECHARTS_TOOLTIP} formatter={(v: unknown) => fmtBRL(typeof v === 'number' ? v : null)} />
+              <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              {verticais.map(v => (
+                <Bar key={v.slug} dataKey={v.slug} stackId="a" fill={v.cor} name={v.nome} radius={[0, 0, 0, 0]} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* ── CPL Diário por Vertical — gráfico de linhas ────────────────────── */}
+      {(() => {
+        const safeDiv = (a: number, b: number) => b > 0 ? a / b : null
+
+        // Build per-day per-vertical spend+leads (meta + google combined)
+        const dayVertMap: Record<string, Record<string, { spend: number; leads: number }>> = {}
+        verticais.forEach(v => {
+          ;[...(v.meta?.rows ?? []), ...(v.google?.rows ?? [])].forEach(r => {
+            if (!dayVertMap[r.date]) dayVertMap[r.date] = {}
+            const cur = dayVertMap[r.date][v.slug] ?? { spend: 0, leads: 0 }
+            cur.spend += r.spend; cur.leads += r.leads
+            dayVertMap[r.date][v.slug] = cur
+          })
+        })
+
+        const days = Object.keys(dayVertMap).sort()
+        if (days.length < 2) return null
+
+        // Recharts data: one object per day, one key per vertical slug
+        const lineData = days.map(d => {
+          const point: Record<string, unknown> = { date: d.slice(5).replace('-', '/') }
+          verticais.forEach(v => {
+            const cell = dayVertMap[d][v.slug]
+            point[v.slug] = cell ? safeDiv(cell.spend, cell.leads) : null
+          })
+          return point
+        })
+
+        return (
+          <div className="bg-card border border-edge rounded-xl p-4">
+            <p className="text-xs font-medium text-faint mb-3">CPL Diário por Vertical</p>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={lineData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => `R$${Math.round(v)}`} />
+                <Tooltip
+                  {...RECHARTS_TOOLTIP}
+                  formatter={(val: unknown, name: unknown) => {
+                    const v = typeof val === 'number' ? val : null
+                    const label = verticais.find(vv => vv.slug === name)?.nome ?? String(name)
+                    return [v != null ? fmtBRL(v) : '—', label]
+                  }}
+                />
+                <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} formatter={(val: string) => verticais.find(v => v.slug === val)?.nome ?? val} />
+                {verticais.map(v => (
+                  <Line key={v.slug} type="monotone" dataKey={v.slug} stroke={v.cor} dot={false} strokeWidth={1.5} connectNulls={false} name={v.slug} />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )
+      })()}
+
+      {/* ── Pizzas: Leads e Investimento por Vertical ──────────────────────── */}
+      {(() => {
+        const pieDataLeads  = tableRows.filter(r => r.totalLeads > 0).map(r => ({ name: r.v.nome, value: r.totalLeads,  cor: r.v.cor }))
+        const pieDataSpend  = tableRows.filter(r => r.totalSpend > 0).map(r => ({ name: r.v.nome, value: r.totalSpend, cor: r.v.cor }))
+        if (pieDataLeads.length === 0 && pieDataSpend.length === 0) return null
+
+        const totalLeadsPie = pieDataLeads.reduce((s, d) => s + d.value, 0)
+        const totalSpendPie = pieDataSpend.reduce((s, d) => s + d.value, 0)
+
+        function PieWithLegend({ title, data, total, fmt }: {
+          title: string; data: typeof pieDataLeads; total: number; fmt: (n: number) => string
+        }) {
+          return (
+            <div className="bg-card border border-edge rounded-xl p-4 flex-1">
+              <p className="text-xs font-medium text-faint mb-3">{title}</p>
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie data={data} dataKey="value" cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={2}>
+                    {data.map((d, i) => <Cell key={i} fill={d.cor} />)}
+                  </Pie>
+                  <Tooltip
+                    {...RECHARTS_TOOLTIP}
+                    formatter={(val: unknown, name: unknown) => {
+                      const n = typeof val === 'number' ? val : 0
+                      const pct = total > 0 ? `(${((n / total) * 100).toFixed(0)}%)` : ''
+                      return [`${fmt(n)} ${pct}`, String(name)]
+                    }}
+                  />
+                  <Legend iconSize={8} wrapperStyle={{ fontSize: 10 }} formatter={(val: string) => {
+                    const d = data.find(dd => dd.name === val)
+                    const pct = d && total > 0 ? ` ${((d.value / total) * 100).toFixed(0)}%` : ''
+                    return `${val}${pct}`
+                  }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )
+        }
+
+        return (
+          <div className="flex gap-4">
+            {pieDataLeads.length > 0 && (
+              <PieWithLegend title="Leads por Vertical" data={pieDataLeads} total={totalLeadsPie} fmt={n => fmtNum(Math.round(n))} />
+            )}
+            {pieDataSpend.length > 0 && (
+              <PieWithLegend title="Investimento por Vertical" data={pieDataSpend} total={totalSpendPie} fmt={fmtBRL} />
+            )}
+          </div>
+        )
+      })()}
+
+      {/* Tabela por vertical */}
+      <div className="bg-card border border-edge rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-edge text-faint">
+                <th className="px-4 py-2.5 text-left font-medium">Vertical</th>
+                {ambas && <>
+                  <th className="px-3 py-2.5 text-right font-medium">Invest. Meta</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Invest. Google</th>
+                </>}
+                <th className="px-3 py-2.5 text-right font-medium">Invest. Total</th>
+                {ambas && <>
+                  <th className="px-3 py-2.5 text-right font-medium">Leads Meta</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Leads Google</th>
+                </>}
+                <th className="px-3 py-2.5 text-right font-medium">Leads Total</th>
+                <th className="px-3 py-2.5 text-right font-medium">CPL</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.map(row => (
+                <tr key={row.v.slug} className="border-b border-edge hover:bg-elevated transition">
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: row.v.cor }} />
+                      <span className="font-medium text-ink">{row.v.nome}</span>
+                    </div>
+                  </td>
+                  {ambas && <>
+                    <td className="px-3 py-2.5 text-right text-dim">{fmtBRL(row.metaSpend)}</td>
+                    <td className="px-3 py-2.5 text-right text-dim">{fmtBRL(row.googleSpend)}</td>
+                  </>}
+                  <td className="px-3 py-2.5 text-right font-semibold text-ink">{fmtBRL(row.totalSpend)}</td>
+                  {ambas && <>
+                    <td className="px-3 py-2.5 text-right text-dim">{fmtNum(row.metaLeads)}</td>
+                    <td className="px-3 py-2.5 text-right text-dim">{fmtNum(row.googleLeads)}</td>
+                  </>}
+                  <td className="px-3 py-2.5 text-right font-semibold text-ink">{fmtNum(row.totalLeads)}</td>
+                  <td className="px-3 py-2.5 text-right text-dim">{fmtBRL(row.cpl)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-edge bg-canvas font-semibold text-xs">
+                <td className="px-4 py-2.5 text-dim">TOTAL</td>
+                {ambas && <>
+                  <td className="px-3 py-2.5 text-right text-dim">{fmtBRL(metaTotals?.spend)}</td>
+                  <td className="px-3 py-2.5 text-right text-dim">{fmtBRL(googleTotals?.spend)}</td>
+                </>}
+                <td className="px-3 py-2.5 text-right text-ink">{fmtBRL(totals.spend)}</td>
+                {ambas && <>
+                  <td className="px-3 py-2.5 text-right text-dim">{fmtNum(metaTotals?.leads)}</td>
+                  <td className="px-3 py-2.5 text-right text-dim">{fmtNum(googleTotals?.leads)}</td>
+                </>}
+                <td className="px-3 py-2.5 text-right text-ink">{fmtNum(totals.leads)}</td>
+                <td className="px-3 py-2.5 text-right text-ink">{fmtBRL(totals.cpl)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -51,8 +51,8 @@ export default function ClientesClient({ initialClientes, profiles }: Props) {
       {/* Page header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Clientes</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{initialClientes.length} clientes no total</p>
+          <h1 className="text-xl font-semibold text-ink">Clientes</h1>
+          <p className="text-sm text-faint mt-0.5">{initialClientes.length} clientes no total</p>
         </div>
         <button
           onClick={() => setShowForm(true)}
@@ -68,14 +68,15 @@ export default function ClientesClient({ initialClientes, profiles }: Props) {
       {/* Stats cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {[
-          { label: 'Onboarding', count: counts.onboarding, color: 'text-blue-600', bg: 'bg-blue-50' },
-          { label: 'Ativos', count: counts.ativo, color: 'text-green-600', bg: 'bg-green-50' },
-          { label: 'Em Risco', count: counts.risco, color: 'text-yellow-600', bg: 'bg-yellow-50' },
-          { label: 'Encerrados', count: counts.encerrado, color: 'text-gray-500', bg: 'bg-gray-50' },
+          { label: 'Onboarding', count: counts.onboarding, accent: '#4f8ef7' },
+          { label: 'Ativos',     count: counts.ativo,      accent: '#34d399' },
+          { label: 'Em Risco',   count: counts.risco,      accent: '#fbbf24' },
+          { label: 'Encerrados', count: counts.encerrado,  accent: '#5a5a6a' },
         ].map(s => (
-          <div key={s.label} className={`${s.bg} rounded-xl px-4 py-3 border border-gray-200`}>
-            <p className="text-xs text-gray-500 mb-1">{s.label}</p>
-            <p className={`text-2xl font-bold ${s.color}`}>{s.count}</p>
+          <div key={s.label} className="bg-card rounded-xl px-4 py-3 border border-edge"
+            style={{ borderLeft: `3px solid ${s.accent}` }}>
+            <p className="text-xs text-faint mb-1">{s.label}</p>
+            <p className="text-2xl font-bold" style={{ color: s.accent }}>{s.count}</p>
           </div>
         ))}
       </div>
@@ -83,25 +84,25 @@ export default function ClientesClient({ initialClientes, profiles }: Props) {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <div className="relative flex-1">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
             value={busca}
             onChange={e => setBusca(e.target.value)}
             placeholder="Buscar por nome ou nicho..."
-            className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
+            className="w-full pl-9 pr-4 py-2 border border-edge-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent bg-card"
           />
         </div>
-        <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+        <div className="flex gap-1 bg-elevated rounded-lg p-1">
           {STATUS_FILTERS.map(f => (
             <button
               key={f.value}
               onClick={() => setStatusFiltro(f.value)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
                 statusFiltro === f.value
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-card text-ink shadow-sm'
+                  : 'text-faint hover:text-dim'
               }`}
             >
               {f.label}
@@ -113,7 +114,7 @@ export default function ClientesClient({ initialClientes, profiles }: Props) {
       {/* Grid */}
       {clientesFiltrados.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-gray-400 text-sm">
+          <p className="text-faint text-sm">
             {busca || statusFiltro !== 'todos' ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}
           </p>
           {!busca && statusFiltro === 'todos' && (
