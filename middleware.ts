@@ -31,7 +31,8 @@ export async function middleware(req: NextRequest) {
   // /compartilhar/ = the public page
   // /api/dashboard/ = the data API called by DashboardView from the public page
   const isPublicRoute = req.nextUrl.pathname.startsWith('/compartilhar/') ||
-    req.nextUrl.pathname.startsWith('/api/dashboard/')
+    req.nextUrl.pathname.startsWith('/api/dashboard/') ||
+    req.nextUrl.pathname.startsWith('/api/webhook/tintim/')
 
   if (!session && !isAuthRoute && !isPublicRoute) {
     return NextResponse.redirect(new URL('/login', req.url))

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import type { Profile } from '@/types/database'
 
@@ -60,6 +61,17 @@ export default function ConfiguracoesClient({ profile, email }: Props) {
   return (
     <div className="px-6 py-6 max-w-xl">
       <h1 className="text-xl font-semibold text-ink mb-6">Configurações</h1>
+
+      {/* Integrações */}
+      <div className="bg-card border border-edge rounded-xl p-4 mb-4 flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium text-ink">Integrações Tintim</p>
+          <p className="text-xs text-faint mt-0.5">Configurar webhooks CRM → Google Sheets por cliente</p>
+        </div>
+        <Link href="/configuracoes/tintim" className="text-xs px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg transition font-medium">
+          Gerenciar
+        </Link>
+      </div>
 
       <div className="bg-card border border-edge rounded-xl p-6">
         <h2 className="font-medium text-ink mb-4">Perfil</h2>
