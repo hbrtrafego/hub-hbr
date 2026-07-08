@@ -72,25 +72,39 @@ export async function POST(
     return Response.json({ recebido: true, processado: false, motivo: 'cliente não configurado' })
   }
 
+  // Extração defensiva: em message.create os campos do lead ficam em payload.lead;
+  // em lead.create/lead.update ficam na raiz. Usar sempre payload.lead se existir.
+  const lead: any = (payload?.lead && typeof payload.lead === 'object') ? payload.lead : payload
+
   // Data do evento: updated_isoformat (para lead.update) ou created_isoformat (para lead.create)
   const dataEvento = formatDate(
-    payload?.updated_isoformat ?? payload?.created_isoformat ?? payload?.created
+    lead?.updated_isoformat ?? lead?.created_isoformat ?? lead?.created
   )
 
-  // Mapear campos → linha da planilha (12 colunas)
+  // Mapear campos → linha da planilha (22 colunas)
   const row = [
-    dataEvento,                                          // A: Data/Hora
-    safe(payload?.name),                                 // B: Nome
-    safe(payload?.phone_e164 ?? payload?.phone),         // C: Telefone
-    safe(payload?.source),                               // D: Origem/UTM
-    safe(payload?.status?.name),                         // E: Etapa do Funil
-    safe(payload?.ad),                                   // F: Anúncio
-    safe(payload?.location?.state),                      // G: Estado
-    safe(payload?.account?.name),                        // H: Cliente (conta Tintim)
-    safe(eventType),                                     // I: Evento (auditoria)
-    formatCurrency(payload?.sale_amount),                // J: Valor da Venda
-    formatDate(payload?.sale_datetime_isoformat),        // K: Data da Venda
-    safe(payload?.journey_time),                         // L: Tempo de Jornada
+    dataEvento,                                              // A: Data/Hora
+    safe(lead?.name),                                        // B: Nome
+    safe(lead?.phone_e164 ?? lead?.phone),                   // C: Telefone
+    safe(lead?.source),                                      // D: Origem
+    safe(lead?.status?.name),                                // E: Etapa do Funil
+    safe(lead?.location?.state),                             // F: Estado
+    safe(lead?.account?.name),                               // G: Cliente (conta Tintim)
+    safe(eventType),                                         // H: Evento (auditoria)
+    formatCurrency(lead?.sale_amount),                       // I: Valor da Venda
+    formatDate(lead?.sale_datetime_isoformat),               // J: Data da Venda
+    safe(lead?.journey_time),                                // K: Tempo de Jornada
+    safe(lead?.utm_source),                                  // L: UTM Source
+    safe(lead?.utm_medium),                                  // M: UTM Medium
+    safe(lead?.utm_campaign),                                // N: UTM Campaign
+    safe(lead?.utm_term),                                    // O: UTM Term
+    safe(lead?.utm_content),                                 // P: UTM Content
+    safe(lead?.ad?.campaign_name),                           // Q: Nome da Campanha
+    safe(lead?.ad?.adset_name),                              // R: Nome do Conjunto
+    safe(lead?.ad?.ad_name),                                 // S: Nome do Anúncio
+    safe(lead?.ad?.ad_account_name),                         // T: Conta de Anúncio
+    safe(lead?.visit?.name),                                 // U: Nome do Link
+    safe(lead?.visit?.params?.fbclid),                       // V: fbclid
   ]
 
   // Escrever na planilha — sempre 200 ao Tintim mesmo se falhar
