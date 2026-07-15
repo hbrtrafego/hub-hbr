@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
 import type { Dashboard, Vertical, VerticalFormData, LeadsMapeamento } from '@/types/index'
 
@@ -418,6 +418,19 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
   const [defaultVerifyCols, setDefaultVerifyCols] = useState<string[]>([])
   const [defaultVerifyErr, setDefaultVerifyErr]   = useState('')
 
+  // ── Vendas Tintim state ──
+  const [temVendasTintim, setTemVendasTintim]       = useState(dashboard?.tem_vendas_tintim ?? false)
+  const [vendasSpreadsheetId, setVendasSpreadsheetId] = useState(dashboard?.vendas_spreadsheet_id ?? '')
+  const [vendasSheetName, setVendasSheetName]         = useState(dashboard?.vendas_sheet_name ?? 'Leads_Bruto')
+  const [tintimIntegracoes, setTintimIntegracoes]     = useState<{ id: string; client_slug: string; spreadsheet_id: string; sheet_name: string }[]>([])
+
+  useEffect(() => {
+    fetch('/api/tintim-integracoes')
+      .then(r => r.ok ? r.json() : [])
+      .then((data: { id: string; client_slug: string; spreadsheet_id: string; sheet_name: string }[]) => setTintimIntegracoes(data))
+      .catch(() => {})
+  }, [])
+
   // ── Section 2 state ──
   const [listaVerticais, setListaVerticais]       = useState<VerticalFormData[]>(initialVerticais.map(verticalToForm))
   const [editingIndex, setEditingIndex]           = useState<number | null>(null)
@@ -495,6 +508,12 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
     try {
       let dashboardId: string
 
+      const vendasPayload = {
+        tem_vendas_tintim:    temVendasTintim,
+        vendas_spreadsheet_id: temVendasTintim ? (vendasSpreadsheetId || null) : null,
+        vendas_sheet_name:     temVendasTintim ? (vendasSheetName || null)     : null,
+      }
+
       if (isEditing) {
         const { error: e } = await (supabase.from('dashboards') as any).update({
           titulo, default_spreadsheet_id: defaultSpreadsheetId || null,
@@ -502,6 +521,7 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
           default_leads_spreadsheet_id: defaultLeadsSpreadsheetId || null,
           abas_habilitadas: abasHabilitadas,
           tem_meta: temMeta, tem_google: temGoogle,
+          ...vendasPayload,
         }).eq('id', dashboard!.id)
         if (e) throw new Error(e.message)
         dashboardId = dashboard!.id
@@ -516,6 +536,7 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
           default_leads_spreadsheet_id: defaultLeadsSpreadsheetId || null,
           abas_habilitadas: abasHabilitadas,
           tem_meta: temMeta, tem_google: temGoogle,
+          ...vendasPayload,
         }).select('id').single()
         if (e) throw new Error(e.message)
         dashboardId = data.id
@@ -608,6 +629,40 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
                   <Input value={defaultLeadsSpreadsheetId} onChange={setDefaultLeadsSpreadsheetId}
                     placeholder="19pr41SG5ap60JQGTU-HUh-7CRS5W_VJdLH30YOAvs9o" />
                 </Field>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-dim">
+                  Vendas (Tintim)
+                  <span className="font-normal text-faint ml-1">— rastrear vendas via webhook do Tintim</span>
+                </p>
+                <Toggle value={temVendasTintim} onChange={setTemVendasTintim} label="Rastrear vendas via Tintim" />
+                {temVendasTintim && (
+                  <div className="space-y-3 pl-2">
+                    {tintimIntegracoes.length > 0 && (
+                      <Field label="Pré-preencher de integração existente" helper="Selecione para preencher automaticamente o ID e nome da aba">
+                        <select
+                          onChange={e => {
+                            const integ = tintimIntegracoes.find(t => t.id === e.target.value)
+                            if (integ) { setVendasSpreadsheetId(integ.spreadsheet_id); setVendasSheetName(integ.sheet_name) }
+                          }}
+                          defaultValue=""
+                          className="w-full px-3 py-2 border border-edge bg-card rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent">
+                          <option value="">— selecionar integração —</option>
+                          {tintimIntegracoes.map(t => (
+                            <option key={t.id} value={t.id}>{t.client_slug} ({t.sheet_name})</option>
+                          ))}
+                        </select>
+                      </Field>
+                    )}
+                    <Field label="Spreadsheet ID da planilha de vendas" helper="ID da planilha onde o webhook do Tintim escreve os eventos">
+                      <Input value={vendasSpreadsheetId} onChange={setVendasSpreadsheetId} placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" />
+                    </Field>
+                    <Field label="Nome da aba" helper="Ex: Leads_Bruto ou Leads_Bruto_DrThiago">
+                      <Input value={vendasSheetName} onChange={setVendasSheetName} placeholder="Leads_Bruto" />
+                    </Field>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">

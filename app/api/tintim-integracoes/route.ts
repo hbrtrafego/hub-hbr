@@ -8,6 +8,17 @@ async function requireAuth() {
   return session
 }
 
+export async function GET() {
+  if (!await requireAuth()) return Response.json({ error: 'Não autorizado' }, { status: 401 })
+  const admin = createAdminClient()
+  const { data, error } = await admin
+    .from('tintim_integracoes')
+    .select('id, client_slug, spreadsheet_id, sheet_name, ativo')
+    .order('client_slug')
+  if (error) return Response.json({ error: error.message }, { status: 400 })
+  return Response.json(data ?? [])
+}
+
 export async function POST(req: NextRequest) {
   if (!await requireAuth()) return Response.json({ error: 'Não autorizado' }, { status: 401 })
 

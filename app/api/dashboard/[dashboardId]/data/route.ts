@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Papa from 'papaparse'
 import { createServerClient } from '@/lib/supabase-server'
-import type { DailyRow, Totals, GroupedMetrics, Vertical, Dashboard, VerticalResult, LeadRow } from '@/types/index'
+import { buildClassifiers } from '@/lib/lead-classification'
+import type { DailyRow, Totals, GroupedMetrics, Vertical, Dashboard, VerticalResult, LeadRow, VendaRow, VendasResult } from '@/types/index'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,16 +47,28 @@ const LEAD_ALIASES: Record<string, string[]> = {
 
 function resolveColumns(headers: string[]): Record<string, string> {
   const map: Record<string, string> = {}
-  // Iterar por aliases PRIMEIRO garante ordem determinística:
-  // o alias mais específico (índice 0) tem prioridade sobre aliases genéricos
   const headersLower = headers.map(h => h.toLowerCase().trim())
+
   for (const [field, aliases] of Object.entries(ALIASES)) {
+    let found = false
+    // Pass 1: exact match (highest priority)
     for (const alias of aliases) {
       const idx = headersLower.indexOf(alias.toLowerCase().trim())
-      if (idx !== -1) {
-        map[field] = headers[idx]
-        break
-      }
+      if (idx !== -1) { map[field] = headers[idx]; found = true; break }
+    }
+    if (found) continue
+    // Pass 2: header starts with alias — handles "Results (Meta)", "Conversions (All)", etc.
+    for (const alias of aliases) {
+      const a = alias.toLowerCase().trim()
+      const idx = headersLower.findIndex(h => h.startsWith(a))
+      if (idx !== -1) { map[field] = headers[idx]; found = true; break }
+    }
+    if (found) continue
+    // Pass 3: alias starts with header — handles abbreviated column names
+    for (const alias of aliases) {
+      const a = alias.toLowerCase().trim()
+      const idx = headersLower.findIndex(h => a.startsWith(h) && h.length >= 4)
+      if (idx !== -1) { map[field] = headers[idx]; break }
     }
   }
   return map
@@ -99,6 +112,7 @@ async function fetchCSV(spreadsheetId: string, gid: string): Promise<Record<stri
 function parseRows(source: Record<string, string>[]): DailyRow[] {
   if (!source.length) return []
   const cols = resolveColumns(Object.keys(source[0]))
+  console.log('[parseRows] cols resolvidos:', JSON.stringify({ leads: cols.leads, spend: cols.spend, campaignName: cols.campaignName }))
   const num = (row: Record<string, string>, f: string) => {
     const col = cols[f]; if (!col) return 0
     return parseFloat((row[col] ?? '').replace(/,/g, '.').replace(/[^0-9.-]/g, '')) || 0
@@ -150,10 +164,11 @@ function groupBy(rows: DailyRow[], key: keyof DailyRow, limit = 100): GroupedMet
   const map = new Map<string, Omit<GroupedMetrics, 'cpl'|'cpm'|'ctr'|'cpc'|'connectRate'|'conversaoLP'>>()
   for (const r of rows) {
     const k = String(r[key] || '(sem nome)')
-    const cur = map.get(k) ?? { name: k, spend: 0, leads: 0, impressions: 0, linkClicks: 0, pageViews: 0 }
-    cur.spend      += r.spend;      cur.leads      += r.leads
+    const cur = map.get(k) ?? { name: k, spend: 0, leads: 0, impressions: 0, linkClicks: 0, pageViews: 0, instagramUrl: '' }
+    cur.spend       += r.spend;  cur.leads       += r.leads
     cur.impressions += r.impressions; cur.linkClicks += r.linkClicks
-    cur.pageViews  += r.pageViews
+    cur.pageViews   += r.pageViews
+    if (!cur.instagramUrl && r.instagramUrl) cur.instagramUrl = r.instagramUrl
     map.set(k, cur)
   }
   return Array.from(map.values())
@@ -177,9 +192,6 @@ function filterPeriod(rows: DailyRow[], start: string | null, end: string | null
   return r
 }
 
-const isMetaSrc   = (s: string) => /facebook|instagram|fb\.com|meta|ads_fb|ads_ig|fbads/i.test(s)
-const isGoogleSrc = (s: string) => /google|adwords|cpc|ads_gl|trafego_search|trafego_pmax|pmax|gbraid|gclid|gad_source/i.test(s)
-
 // Extrai apenas YYYY-MM-DD de "2026-05-07 15:46:45" ou "07/05/2026 15:46"
 function normalizeLeadDate(raw: string): string {
   if (!raw) return ''
@@ -200,10 +212,9 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
 
   // ── Classificadores de fonte (usados em Leads e para patch de Meta/Google) ──
   const map = v.leads_mapeamento as Record<string, any> | null
-  const valoresMeta   = (map?.valores_meta   as string[] | undefined) ?? ['facebook', 'meta_ads', 'ads_fb', 'ads_ig', 'meta']
-  const valoresGoogle = (map?.valores_google as string[] | undefined) ?? ['google', 'trafego_search', 'trafego_pmax', 'pmax']
-  const isMeta   = (s: string) => valoresMeta.some(vv   => s.toLowerCase().includes(vv.toLowerCase()))
-  const isGoogle = (s: string) => valoresGoogle.some(vv => s.toLowerCase().includes(vv.toLowerCase()))
+  const valoresMeta   = (map?.valores_meta   as string[] | undefined) ?? undefined
+  const valoresGoogle = (map?.valores_google as string[] | undefined) ?? undefined
+  const { isMeta, isGoogle } = buildClassifiers(valoresMeta, valoresGoogle)
 
   // ── Fetch paralelo: Meta + Leads + cada Google GID ────────────────────────
   const googleGids      = (v.google_gids ?? []).filter(Boolean)
@@ -392,34 +403,139 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   }
 }
 
+async function fetchCSVBySheetName(spreadsheetId: string, sheetName: string): Promise<string[][]> {
+  if (!spreadsheetId || !sheetName) return []
+  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return []
+    const text = await res.text()
+    const result = Papa.parse<string[]>(text, { header: false, skipEmptyLines: true })
+    return result.data
+  } catch { return [] }
+}
+
+function parseCurrency(s: string): number | null {
+  if (!s || s === '—') return null
+  const cleaned = s.replace(/R\$\s*/g, '').replace(/\./g, '').replace(',', '.').trim()
+  const n = parseFloat(cleaned)
+  return isNaN(n) ? null : n
+}
+
+function parseTintimDate(s: string): string {
+  if (!s || s === '—') return ''
+  const match = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  if (match) return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+  return ''
+}
+
+async function fetchVendasData(
+  dash: Dashboard,
+  dateStart: string | null,
+  dateEnd: string | null,
+): Promise<VendasResult | null> {
+  if (!dash.tem_vendas_tintim || !dash.vendas_spreadsheet_id || !dash.vendas_sheet_name) return null
+
+  const raw = await fetchCSVBySheetName(dash.vendas_spreadsheet_id, dash.vendas_sheet_name)
+  if (!raw.length) return null
+
+  // Detectar header: se col 0 contém "data" (case-insensitive), pular primeira linha
+  const startIdx = raw[0]?.[0]?.toLowerCase().includes('data') ? 1 : 0
+  const { isMeta, isGoogle } = buildClassifiers()
+
+  const rows: VendaRow[] = []
+  for (let i = startIdx; i < raw.length; i++) {
+    const r = raw[i]
+    if (!r || r.length < 8) continue
+
+    // Coluna H (idx 7) = Evento, Coluna E (idx 4) = Etapa do Funil
+    const evento = (r[7] ?? '').trim()
+    const etapa  = (r[4] ?? '').trim()
+    if (evento !== 'lead.update') continue
+    if (!etapa.toLowerCase().includes('comprou')) continue
+
+    const data      = parseTintimDate(r[0] ?? '')
+    if (dateStart && data && data < dateStart) continue
+    if (dateEnd   && data && data > dateEnd)   continue
+
+    const origem    = (r[3]  ?? '').trim()   // D: Origem
+    const utmSrc    = (r[11] ?? '').trim()   // L: UTM Source
+    const utmMed    = (r[12] ?? '').trim()   // M: UTM Medium
+    const combined  = [origem, utmSrc, utmMed].filter(Boolean).join(' ')
+    const canal: VendaRow['canal'] = isMeta(combined) ? 'meta' : isGoogle(combined) ? 'google' : 'organico'
+
+    rows.push({
+      data,
+      nome:          (r[1]  ?? '').trim(),
+      telefone:      (r[2]  ?? '').trim(),
+      valor:         parseCurrency(r[8] ?? ''),
+      dataVenda:     parseTintimDate(r[9] ?? ''),
+      origem,
+      utm_source:    utmSrc,
+      utm_medium:    utmMed,
+      utm_campaign:  (r[13] ?? '').trim(),   // N: UTM Campaign
+      campanha:      (r[16] ?? '').trim(),   // Q: Nome da Campanha
+      source_combined: combined,
+      canal,
+    })
+  }
+
+  const total       = rows.length
+  const valor_total = rows.reduce((s, r) => s + (r.valor ?? 0), 0)
+  const por_canal   = { meta: 0, google: 0, organico: 0 }
+  const valor_por_canal = { meta: 0, google: 0, organico: 0 }
+  for (const r of rows) {
+    por_canal[r.canal]++
+    valor_por_canal[r.canal] += r.valor ?? 0
+  }
+
+  return {
+    rows: rows.slice(0, 500),
+    total,
+    valor_total,
+    ticket_medio: total > 0 ? valor_total / total : null,
+    por_canal,
+    valor_por_canal,
+  }
+}
+
 export async function GET(req: NextRequest, { params }: { params: { dashboardId: string } }) {
-  const { searchParams } = new URL(req.url)
-  const verticalSlug = searchParams.get('vertical')
-  const periodo      = searchParams.get('periodo') ?? 'all'
-  const inicioParam  = searchParams.get('inicio')
-  const fimParam     = searchParams.get('fim')
+  try {
+    const { searchParams } = new URL(req.url)
+    const verticalSlug = searchParams.get('vertical')
+    const periodo      = searchParams.get('periodo') ?? 'all'
+    const inicioParam  = searchParams.get('inicio')
+    const fimParam     = searchParams.get('fim')
 
-  const fmt = (d: Date) => d.toISOString().slice(0, 10)
-  const today = new Date()
-  let dateStart: string | null = null
-  let dateEnd:   string | null = null
+    const fmt = (d: Date) => d.toISOString().slice(0, 10)
+    const today = new Date()
+    let dateStart: string | null = null
+    let dateEnd:   string | null = null
 
-  if (periodo === '7d')  { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 6);  dateStart = fmt(s) }
-  if (periodo === '30d') { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 29); dateStart = fmt(s) }
-  if (periodo === 'custom' && inicioParam && fimParam) { dateStart = inicioParam; dateEnd = fimParam }
+    if (periodo === '7d')  { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 6);  dateStart = fmt(s) }
+    if (periodo === '30d') { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 29); dateStart = fmt(s) }
+    if (periodo === 'custom' && inicioParam && fimParam) { dateStart = inicioParam; dateEnd = fimParam }
 
-  const supabase = createServerClient()
-  const [dashRes, vertsRes] = await Promise.all([
-    (supabase.from('dashboards') as any).select('*').eq('id', params.dashboardId).single(),
-    (supabase.from('verticais')  as any).select('*').eq('dashboard_id', params.dashboardId).order('ordem', { ascending: true }),
-  ])
+    const supabase = createServerClient()
+    const [dashRes, vertsRes] = await Promise.all([
+      (supabase.from('dashboards') as any).select('*').eq('id', params.dashboardId).single(),
+      (supabase.from('verticais')  as any).select('*').eq('dashboard_id', params.dashboardId).order('ordem', { ascending: true }),
+    ])
 
-  if (!dashRes.data) return NextResponse.json({ error: 'Dashboard não encontrado' }, { status: 404 })
+    if (!dashRes.data) return NextResponse.json({ error: 'Dashboard não encontrado' }, { status: 404 })
 
-  const dash: Dashboard = dashRes.data
-  let verts: Vertical[] = vertsRes.data ?? []
-  if (verticalSlug) verts = verts.filter(v => v.slug === verticalSlug)
+    const dash: Dashboard = dashRes.data
+    let verts: Vertical[] = vertsRes.data ?? []
+    if (verticalSlug) verts = verts.filter(v => v.slug === verticalSlug)
 
-  const verticais = await Promise.all(verts.map(v => fetchVerticalData(v, dash, dateStart, dateEnd)))
-  return NextResponse.json({ verticais })
+    const [verticais, vendas] = await Promise.all([
+      Promise.all(verts.map(v => fetchVerticalData(v, dash, dateStart, dateEnd))),
+      fetchVendasData(dash, dateStart, dateEnd),
+    ])
+    return NextResponse.json({ verticais, vendas })
+  } catch (e: any) {
+    console.error('[data] Erro inesperado:', e?.message ?? e)
+    return NextResponse.json({ error: e?.message ?? 'Erro interno', verticais: [], vendas: null }, { status: 500 })
+  }
 }

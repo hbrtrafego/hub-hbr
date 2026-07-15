@@ -113,8 +113,8 @@ export default function DashboardView({ dashboard, verticais }: Props) {
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
                 className="px-4 py-2.5 text-sm font-medium whitespace-nowrap transition -mb-px"
                 style={{
-                  color:        isActive ? (cor ?? '#111827') : '#9ca3af',
-                  borderBottom: isActive ? `2px solid ${cor ?? '#111827'}` : '2px solid transparent',
+                  color:        isActive ? (cor ?? '#e0e0de') : '#9ca3af',
+                  borderBottom: isActive ? `2px solid ${cor ?? '#e0e0de'}` : '2px solid transparent',
                 }}>
                 {tab.label}
               </button>
@@ -139,7 +139,7 @@ export default function DashboardView({ dashboard, verticais }: Props) {
       {!loading && !error && data && (
         <>
           {activeTab === 'visao-geral' && (
-            <VisaoGeral dashboard={dashboard} verticais={data.verticais} />
+            <VisaoGeral dashboard={dashboard} verticais={data.verticais} vendas={data.vendas} />
           )}
 
           {activeTab !== 'visao-geral' && activeTab !== 'comparativos' && activeResult && (

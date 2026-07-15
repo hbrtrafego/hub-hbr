@@ -20,8 +20,9 @@ export async function appendRowToSheet(
 
   await sheets.spreadsheets.values.append({
     spreadsheetId,
-    range: `${sheetName}!A:L`,
+    range: `${sheetName}!A:V`,
     valueInputOption: 'USER_ENTERED',
+    insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [values] },
   })
 }

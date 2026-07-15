@@ -21,7 +21,38 @@ function KpiCard({ label, value, cor }: { label: string; value: string; cor: str
 
 // ── Tabelas: Campanhas | Públicos | Anúncios ───────────────────────────────────
 
-type TableTab = 'campanhas' | 'publicos' | 'anuncios'
+type TableTab   = 'campanhas' | 'publicos' | 'anuncios'
+type SortDir    = 'asc' | 'desc'
+type GroupedKey = keyof Pick<GroupedMetrics, 'spend'|'leads'|'cpl'|'cpm'|'ctr'|'cpc'|'connectRate'|'conversaoLP'>
+
+function SortTh({ label, col, current, dir, onSort, right = true }: {
+  label: string; col: GroupedKey
+  current: GroupedKey; dir: SortDir
+  onSort: (col: GroupedKey) => void
+  right?: boolean
+}) {
+  const active = current === col
+  return (
+    <th
+      className={`px-4 py-2 font-medium select-none cursor-pointer whitespace-nowrap
+        ${right ? 'text-right' : 'text-left'}
+        ${active ? 'text-ink' : 'text-faint hover:text-dim'} transition`}
+      onClick={() => onSort(col)}>
+      {label}
+      <span className="ml-1 inline-block w-3 text-center">
+        {active ? (dir === 'desc' ? '↓' : '↑') : ''}
+      </span>
+    </th>
+  )
+}
+
+function sortMetrics(data: GroupedMetrics[], col: GroupedKey, dir: SortDir): GroupedMetrics[] {
+  return [...data].sort((a, b) => {
+    const av = a[col] ?? -Infinity
+    const bv = b[col] ?? -Infinity
+    return dir === 'desc' ? (bv as number) - (av as number) : (av as number) - (bv as number)
+  })
+}
 
 function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
   byCampaign: GroupedMetrics[]
@@ -30,8 +61,15 @@ function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
   cor: string
   isGoogle?: boolean
 }) {
-  const [tab, setTab]       = useState<TableTab>('campanhas')
-  const [search, setSearch] = useState('')
+  const [tab, setTab]           = useState<TableTab>('campanhas')
+  const [search, setSearch]     = useState('')
+  const [sortCol, setSortCol]   = useState<GroupedKey>('spend')
+  const [sortDir, setSortDir]   = useState<SortDir>('desc')
+
+  function handleSort(col: GroupedKey) {
+    if (col === sortCol) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
+    else { setSortCol(col); setSortDir('desc') }
+  }
 
   const tabDefs: Array<{ key: TableTab; label: string; data: GroupedMetrics[] }> = [
     { key: 'campanhas', label: 'Campanhas', data: byCampaign },
@@ -39,16 +77,17 @@ function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
     { key: 'anuncios',  label: 'Anúncios',  data: byAd       },
   ]
 
-  const currentData  = tabDefs.find(t => t.key === tab)?.data ?? []
-  const filtered     = search
+  const currentData = tabDefs.find(t => t.key === tab)?.data ?? []
+  const filtered    = search
     ? currentData.filter(m => m.name.toLowerCase().includes(search.toLowerCase()))
     : currentData
+  const sorted      = sortMetrics(filtered, sortCol, sortDir)
 
-  // Google pmax/search não retorna nível de anúncio individual
   const googleNoAdLevel = isGoogle && tab === 'anuncios' &&
     (byAd.length === 0 || byAd.every(m => !m.name || m.name === '(sem nome)'))
 
   const COLS = isGoogle ? 8 : 9
+  const thProps = { current: sortCol, dir: sortDir, onSort: handleSort }
 
   return (
     <div className="bg-card border border-edge rounded-xl overflow-hidden">
@@ -64,15 +103,12 @@ function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
           ))}
         </div>
         <input
-          type="text"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
+          type="text" value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Buscar..."
           className="px-2.5 py-1.5 text-xs border border-edge rounded-lg focus:outline-none focus:ring-1 focus:ring-accent w-36 my-2"
         />
       </div>
 
-      {/* Aviso Google sem nível de anúncio */}
       {googleNoAdLevel && (
         <div className="px-4 py-2 text-xs text-amber-400 bg-amber-500/10 border-b border-amber-500/20">
           Google Ads não reporta nível de anúncio individual nesses GIDs (pmax/search reportam até Ad Group).
@@ -80,37 +116,48 @@ function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
         </div>
       )}
 
-      {/* Tabela */}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-edge text-faint">
-              <th className="px-4 py-2 text-left font-medium">Nome</th>
-              <th className="px-4 py-2 text-right font-medium">Invest.</th>
-              <th className="px-4 py-2 text-right font-medium">Leads †</th>
-              <th className="px-4 py-2 text-right font-medium">CPL †</th>
-              <th className="px-4 py-2 text-right font-medium">CPM</th>
-              <th className="px-4 py-2 text-right font-medium">CTR</th>
-              <th className="px-4 py-2 text-right font-medium">CPC</th>
-              {!isGoogle && <th className="px-4 py-2 text-right font-medium">Connect Rate</th>}
-              <th className="px-4 py-2 text-right font-medium">Conv. LP</th>
+            <tr className="border-b border-edge">
+              <th className="px-4 py-2 text-left font-medium text-faint">Nome</th>
+              <SortTh label="Invest."      col="spend"       {...thProps} />
+              <SortTh label="Leads †"      col="leads"       {...thProps} />
+              <SortTh label="CPL †"        col="cpl"         {...thProps} />
+              <SortTh label="CPM"          col="cpm"         {...thProps} />
+              <SortTh label="CTR"          col="ctr"         {...thProps} />
+              <SortTh label="CPC"          col="cpc"         {...thProps} />
+              {!isGoogle && <SortTh label="Connect Rate" col="connectRate" {...thProps} />}
+              <SortTh label="Conv. LP"     col="conversaoLP" {...thProps} />
             </tr>
           </thead>
           <tbody>
-            {filtered.map(m => (
+            {sorted.map(m => (
               <tr key={m.name} className="border-b border-edge hover:bg-elevated transition">
-                <td className="px-4 py-2 text-dim max-w-xs truncate" title={m.name}>{m.name || '(sem nome)'}</td>
+                <td className="px-4 py-2 text-ink max-w-xs" title={m.name}>
+                  {tab === 'anuncios' && !isGoogle && m.instagramUrl ? (
+                    <a href={m.instagramUrl} target="_blank" rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 hover:text-accent transition truncate">
+                      <svg className="w-3 h-3 flex-shrink-0 opacity-60" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+                      </svg>
+                      <span className="truncate">{m.name || '(sem nome)'}</span>
+                    </a>
+                  ) : (
+                    <span className="truncate block">{m.name || '(sem nome)'}</span>
+                  )}
+                </td>
                 <td className="px-4 py-2 text-right font-medium text-ink">{fmtBRL(m.spend)}</td>
-                <td className="px-4 py-2 text-right text-dim">{fmtNum(m.leads)}</td>
-                <td className="px-4 py-2 text-right text-dim">{fmtBRL(m.cpl)}</td>
-                <td className="px-4 py-2 text-right text-faint">{fmtBRL(m.cpm)}</td>
-                <td className="px-4 py-2 text-right text-faint">{fmtPct(m.ctr)}</td>
-                <td className="px-4 py-2 text-right text-faint">{fmtBRL(m.cpc)}</td>
-                {!isGoogle && <td className="px-4 py-2 text-right text-faint">{fmtPct(m.connectRate)}</td>}
-                <td className="px-4 py-2 text-right text-faint">{fmtPct(m.conversaoLP)}</td>
+                <td className="px-4 py-2 text-right text-ink">{fmtNum(m.leads)}</td>
+                <td className="px-4 py-2 text-right text-ink">{fmtBRL(m.cpl)}</td>
+                <td className="px-4 py-2 text-right text-dim">{fmtBRL(m.cpm)}</td>
+                <td className="px-4 py-2 text-right text-dim">{fmtPct(m.ctr)}</td>
+                <td className="px-4 py-2 text-right text-dim">{fmtBRL(m.cpc)}</td>
+                {!isGoogle && <td className="px-4 py-2 text-right text-dim">{fmtPct(m.connectRate)}</td>}
+                <td className="px-4 py-2 text-right text-dim">{fmtPct(m.conversaoLP)}</td>
               </tr>
             ))}
-            {filtered.length === 0 && (
+            {sorted.length === 0 && (
               <tr>
                 <td colSpan={COLS} className="px-4 py-8 text-center text-faint">
                   {search ? 'Nenhum resultado para essa busca.' : 'Sem dados para este período.'}
@@ -121,10 +168,95 @@ function TablesTabs({ byCampaign, byAdset, byAd, cor, isGoogle }: {
         </table>
       </div>
 
-      {/* Nota sobre fonte de Leads nas tabelas */}
       <p className="px-4 py-2 text-[10px] text-faint border-t border-edge">
         † Leads e CPL baseados nos dados do gerenciador (coluna Results/Conversions do relatório de anúncios) — não na planilha de leads.
       </p>
+    </div>
+  )
+}
+
+// ── Tabela diária ordenável ────────────────────────────────────────────────────
+
+type DailyKey = 'date' | 'spend' | 'leads' | 'cpl' | 'impressions' | 'linkClicks' | 'ctr' | 'cpc'
+
+function DailyTh({ label, col, current, dir, onSort, left }: {
+  label: string; col: DailyKey; current: DailyKey; dir: SortDir
+  onSort: (c: DailyKey) => void; left?: boolean
+}) {
+  const active = current === col
+  return (
+    <th
+      className={`px-3 py-2 font-medium select-none cursor-pointer whitespace-nowrap
+        ${left ? 'text-left' : 'text-right'}
+        ${active ? 'text-ink' : 'text-faint hover:text-dim'} transition`}
+      onClick={() => onSort(col)}>
+      {label}
+      <span className="ml-1 inline-block w-3 text-center">
+        {active ? (dir === 'desc' ? '↓' : '↑') : ''}
+      </span>
+    </th>
+  )
+}
+
+function DailyTable({ rows }: { rows: DailyRow[] }) {
+  const [sortCol, setSortCol] = useState<DailyKey>('date')
+  const [sortDir, setSortDir] = useState<SortDir>('asc')
+
+  function handleSort(col: DailyKey) {
+    if (col === sortCol) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
+    else { setSortCol(col); setSortDir(col === 'date' ? 'asc' : 'desc') }
+  }
+
+  const enriched = rows.map(r => ({
+    ...r,
+    cpl: r.leads > 0 ? r.spend / r.leads : null,
+    ctr: r.impressions > 0 ? r.linkClicks / r.impressions : null,
+    cpc: r.linkClicks > 0 ? r.spend / r.linkClicks : null,
+  }))
+
+  const sorted = [...enriched].sort((a, b) => {
+    const av = sortCol === 'date' ? a.date : (a[sortCol as keyof typeof a] ?? -Infinity)
+    const bv = sortCol === 'date' ? b.date : (b[sortCol as keyof typeof b] ?? -Infinity)
+    if (typeof av === 'string' && typeof bv === 'string')
+      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
+    return sortDir === 'desc' ? (bv as number) - (av as number) : (av as number) - (bv as number)
+  })
+
+  const th = { current: sortCol, dir: sortDir, onSort: handleSort }
+
+  return (
+    <div className="bg-card border border-edge rounded-xl overflow-hidden">
+      <p className="text-xs font-medium text-faint px-4 pt-4 pb-2">Evolução diária</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-edge">
+              <DailyTh label="Data"      col="date"        {...th} left />
+              <DailyTh label="Invest."   col="spend"       {...th} />
+              <DailyTh label="Leads"     col="leads"       {...th} />
+              <DailyTh label="CPL"       col="cpl"         {...th} />
+              <DailyTh label="Impressões" col="impressions" {...th} />
+              <DailyTh label="Cliques"   col="linkClicks"  {...th} />
+              <DailyTh label="CTR"       col="ctr"         {...th} />
+              <DailyTh label="CPC"       col="cpc"         {...th} />
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(r => (
+              <tr key={r.date} className="border-b border-edge hover:bg-elevated transition">
+                <td className="px-3 py-2 text-dim">{r.date}</td>
+                <td className="px-3 py-2 text-right font-medium text-ink">{fmtBRL(r.spend)}</td>
+                <td className="px-3 py-2 text-right text-ink">{fmtNum(r.leads)}</td>
+                <td className="px-3 py-2 text-right text-ink">{fmtBRL(r.cpl)}</td>
+                <td className="px-3 py-2 text-right text-dim">{fmtNum(r.impressions)}</td>
+                <td className="px-3 py-2 text-right text-dim">{fmtNum(r.linkClicks)}</td>
+                <td className="px-3 py-2 text-right text-dim">{fmtPct(r.ctr)}</td>
+                <td className="px-3 py-2 text-right text-dim">{fmtBRL(r.cpc)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -195,40 +327,8 @@ function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoog
         </div>
       )}
 
-      {/* Tabela diária */}
-      <div className="bg-card border border-edge rounded-xl overflow-hidden">
-        <p className="text-xs font-medium text-faint px-4 pt-4 pb-2">Evolução diária</p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-edge text-faint">
-                {['Data','Invest.','Leads','CPL','Impressões','Cliques','CTR','CPC'].map(h => (
-                  <th key={h} className={`px-3 py-2 font-medium ${h === 'Data' ? 'text-left' : 'text-right'}`}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => {
-                const cpl = r.leads > 0 ? r.spend / r.leads : null
-                const ctr = r.impressions > 0 ? r.linkClicks / r.impressions : null
-                const cpc = r.linkClicks > 0 ? r.spend / r.linkClicks : null
-                return (
-                  <tr key={r.date} className="border-b border-edge hover:bg-elevated transition">
-                    <td className="px-3 py-2 text-dim">{r.date}</td>
-                    <td className="px-3 py-2 text-right font-medium text-ink">{fmtBRL(r.spend)}</td>
-                    <td className="px-3 py-2 text-right text-dim">{fmtNum(r.leads)}</td>
-                    <td className="px-3 py-2 text-right text-dim">{fmtBRL(cpl)}</td>
-                    <td className="px-3 py-2 text-right text-faint">{fmtNum(r.impressions)}</td>
-                    <td className="px-3 py-2 text-right text-faint">{fmtNum(r.linkClicks)}</td>
-                    <td className="px-3 py-2 text-right text-faint">{fmtPct(ctr)}</td>
-                    <td className="px-3 py-2 text-right text-faint">{fmtBRL(cpc)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Tabela diária — com ordenação clicável */}
+      <DailyTable rows={rows} />
 
       {/* Campanhas | Públicos | Anúncios */}
       <TablesTabs

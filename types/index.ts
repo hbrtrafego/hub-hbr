@@ -44,6 +44,7 @@ export interface GroupedMetrics {
   cpc: number | null
   connectRate: number | null
   conversaoLP: number | null
+  instagramUrl?: string
 }
 
 // ── Database entities ─────────────────────────────────────────────────────────
@@ -58,6 +59,9 @@ export interface Dashboard {
   abas_habilitadas: string[]
   tem_meta: boolean
   tem_google: boolean
+  tem_vendas_tintim: boolean
+  vendas_spreadsheet_id: string | null
+  vendas_sheet_name: string | null
   created_at: string
   updated_at: string
 }
@@ -144,8 +148,33 @@ export interface VerticalResult {
   }
 }
 
+export interface VendaRow {
+  data: string
+  nome: string
+  telefone: string
+  valor: number | null
+  dataVenda: string
+  origem: string
+  utm_source: string
+  utm_medium: string
+  utm_campaign: string
+  campanha: string
+  source_combined: string
+  canal: 'meta' | 'google' | 'organico'
+}
+
+export interface VendasResult {
+  rows: VendaRow[]
+  total: number
+  valor_total: number
+  ticket_medio: number | null
+  por_canal: { meta: number; google: number; organico: number }
+  valor_por_canal: { meta: number; google: number; organico: number }
+}
+
 export interface DashboardDataResponse {
   verticais: VerticalResult[]
+  vendas: VendasResult | null
 }
 
 // ── Leads mapeamento ─────────────────────────────────────────────────────────

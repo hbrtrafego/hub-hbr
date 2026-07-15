@@ -2,8 +2,9 @@
 
 import { RECHARTS_TOOLTIP } from '@/components/ui/DarkTooltip'
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts'
-import type { Dashboard, VerticalResult, Totals, DailyRow } from '@/types/index'
+import type { Dashboard, VerticalResult, Totals, DailyRow, VendasResult } from '@/types/index'
 import TemporalMetrics from '@/components/abas/TemporalMetrics'
+import VendasPanel from '@/components/abas/VendasPanel'
 
 const fmtBRL = (n: number | null | undefined) =>
   n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -57,9 +58,10 @@ function sumTotals(verticais: VerticalResult[], src: 'meta' | 'google' | 'both')
 interface Props {
   dashboard: Dashboard
   verticais: VerticalResult[]
+  vendas?: VendasResult | null
 }
 
-export default function VisaoGeral({ dashboard, verticais }: Props) {
+export default function VisaoGeral({ dashboard, verticais, vendas }: Props) {
   if (verticais.length === 0) {
     return <div className="py-16 text-center text-faint text-sm">Nenhuma vertical configurada.</div>
   }
@@ -68,6 +70,12 @@ export default function VisaoGeral({ dashboard, verticais }: Props) {
   const metaTotals  = dashboard.tem_meta   ? sumTotals(verticais, 'meta')   : null
   const googleTotals = dashboard.tem_google ? sumTotals(verticais, 'google') : null
   const ambas = dashboard.tem_meta && dashboard.tem_google
+
+  // Organic leads: from leads sheet, any vertical with leads configured
+  const hasLeadsData    = verticais.some(v => v.leads !== null)
+  const totalOrganico   = verticais.reduce((s, v) => s + (v.leads?.por_fonte.organico ?? 0), 0)
+  const totalLeadsGeral = totals.leads + totalOrganico
+  const cplGeral        = totalLeadsGeral > 0 ? totals.spend / totalLeadsGeral : null
 
   // Chart data: one bar per date, stacked by vertical
   const allDates = Array.from(new Set(
@@ -101,13 +109,27 @@ export default function VisaoGeral({ dashboard, verticais }: Props) {
 
   const aggRows = aggregateAllRows(verticais)
 
+  // ── Vendas / CAC / ROAS (só quando feature ativa) ───────────────────────────
+  const showVendas  = dashboard.tem_vendas_tintim && vendas != null
+  const vendasTotal    = vendas?.total ?? 0
+  const vendasTrafego  = (vendas?.por_canal.meta ?? 0) + (vendas?.por_canal.google ?? 0)
+  const faturamento    = vendas?.valor_total ?? 0
+  const lucro          = faturamento - totals.spend
+  const roas           = totals.spend > 0 ? faturamento / totals.spend : null
+  const cacGeral       = vendasTotal   > 0 ? totals.spend / vendasTotal   : null
+  const cacTrafego     = vendasTrafego > 0 ? totals.spend / vendasTrafego : null
+  const fmtROAS        = (n: number | null) => n == null ? '—' : `${n.toFixed(2)}x`
+
   return (
     <div className="space-y-6">
       {/* KPI linha 1 — totais */}
-      <div className="grid grid-cols-3 gap-4">
-        <KpiBox label="Invest. Total"  value={fmtBRL(totals.spend)} />
-        <KpiBox label="Leads Total"    value={fmtNum(totals.leads)} />
-        <KpiBox label="CPL Geral"      value={fmtBRL(totals.cpl)} />
+      <div className={`grid gap-4 ${hasLeadsData ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+        <KpiBox label="Invest. Total"     value={fmtBRL(totals.spend)} />
+        <KpiBox label="Leads Total"       value={fmtNum(totalLeadsGeral)} />
+        {hasLeadsData && (
+          <KpiBox label="Leads Orgânicos" value={fmtNum(totalOrganico)} />
+        )}
+        <KpiBox label="CPL Geral"         value={fmtBRL(cplGeral)} />
       </div>
 
       {/* KPI linha 2 — por plataforma */}
@@ -119,6 +141,19 @@ export default function VisaoGeral({ dashboard, verticais }: Props) {
           <KpiBox label="Invest. Google" value={fmtBRL(googleTotals?.spend)} />
           <KpiBox label="Leads Google"   value={fmtNum(googleTotals?.leads)} />
           <KpiBox label="CPL Google"     value={fmtBRL(googleTotals?.cpl)} />
+        </div>
+      )}
+
+      {/* KPI linha 3 — Vendas / Faturamento / Lucro / ROAS / CAC (opt-in) */}
+      {showVendas && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <KpiBox label="Vendas"       value={fmtNum(vendasTotal)} />
+          <KpiBox label="Faturamento"  value={fmtBRL(faturamento)} />
+          <KpiBox label="Lucro"        value={fmtBRL(lucro)}
+            sub={faturamento > 0 ? `${Math.round((lucro / faturamento) * 100)}% margem` : undefined} />
+          <KpiBox label="ROAS"         value={fmtROAS(roas)} />
+          <KpiBox label="CAC Geral"    value={fmtBRL(cacGeral)} />
+          <KpiBox label="CAC Tráfego"  value={fmtBRL(cacTrafego)} />
         </div>
       )}
 
@@ -311,6 +346,11 @@ export default function VisaoGeral({ dashboard, verticais }: Props) {
           </table>
         </div>
       </div>
+
+      {/* Vendas Tintim — só renderiza quando configurado e com dados */}
+      {vendas !== undefined && vendas !== null && (
+        <VendasPanel vendas={vendas} spendRows={aggRows} totalSpend={totals.spend} />
+      )}
     </div>
   )
 }
