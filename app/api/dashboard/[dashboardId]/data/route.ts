@@ -39,8 +39,9 @@ const ALIASES: Record<string, string[]> = {
 }
 
 const LEAD_ALIASES: Record<string, string[]> = {
-  data:         ['data', 'date', 'timestamp', 'criado em', 'created at', 'created_at', 'dia'],
-  utm_source:   ['utm_source', 'utm source', 'utmsource', 'origem do lead', 'source'],
+  data:         ['data', 'date', 'timestamp', 'criado em', 'created at', 'created_at', 'dia', 'data/hora captura'],
+  // utm_source deve mapear APENAS a col UTM Source (Q), não a "Origem do Lead" (M)
+  utm_source:   ['utm_source', 'utm source', 'utmsource', 'source'],
   utm_campaign: ['utm_campaign', 'utm campaign', 'utmcampaign', 'campanha', 'campaign'],
   utm_content:  ['utm_content', 'utm content', 'utmcontent', 'conteúdo', 'content'],
 }
@@ -193,13 +194,15 @@ function filterPeriod(rows: DailyRow[], start: string | null, end: string | null
 }
 
 // Extrai apenas YYYY-MM-DD de "2026-05-07 15:46:45" ou "07/05/2026 15:46"
+// Retorna '' para formatos desconhecidos — evita que string mal-parseada passe filtro de data
+// (ex: "2026/01/01" com barras teria '/' > '-' na comparação ASCII e passaria qualquer filtro)
 function normalizeLeadDate(raw: string): string {
   if (!raw) return ''
   const s = raw.trim()
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
   const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
   if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
-  return s.slice(0, 10)
+  return ''
 }
 
 async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string | null, dateEnd: string | null): Promise<VerticalResult> {
@@ -220,7 +223,8 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   const googleGids      = (v.google_gids ?? []).filter(Boolean)
   const hasMetaConfig   = !!(dash.tem_meta   && v.meta_gid && metaId)
   const hasGoogleConfig = !!(dash.tem_google && googleGids.length > 0 && googleId)
-  const hasLeadsConfig  = !!(v.leads_gid && leadsId)
+  // "0" é placeholder de "não configurado" — tratá-lo como falsy para não buscar GID 0 do stract
+  const hasLeadsConfig  = !!(v.leads_gid && v.leads_gid !== '0' && leadsId)
 
   const [metaRaw, leadsRaw, ...googleRawArrays] = await Promise.all([
     hasMetaConfig   ? fetchCSV(metaId!,   v.meta_gid!)          : Promise.resolve([]),
@@ -283,16 +287,18 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
     if (pStart) periodRows = periodRows.filter(r => { const d = normalizeLeadDate(r.data); return !!d && d >= pStart! })
     if (pEnd)   periodRows = periodRows.filter(r => { const d = normalizeLeadDate(r.data); return !!d && d <= pEnd! })
 
-    const metaCount   = periodRows.filter(r => isMeta(r.source_combined)).length
-    const googleCount = periodRows.filter(r => isGoogle(r.source_combined)).length
+    // Classificar APENAS pela col M "Origem do Lead" (r.origem) — limpa e canônica.
+    // Não usar source_combined: o campo utmMed (ex: "pmax") tornaria leads orgânicos falsos-positivos Google.
+    const metaCount   = periodRows.filter(r => isMeta(r.origem)).length
+    const googleCount = periodRows.filter(r => isGoogle(r.origem)).length
     const orgCount    = periodRows.length - metaCount - googleCount
 
     // Agrupar leads por data — usando periodRows (já filtradas pelo período)
     for (const lead of periodRows) {
       const d = normalizeLeadDate(lead.data)
       if (!d) continue
-      if (isMeta(lead.source_combined))   metaLeadsByDate[d]   = (metaLeadsByDate[d]   ?? 0) + 1
-      if (isGoogle(lead.source_combined)) googleLeadsByDate[d] = (googleLeadsByDate[d] ?? 0) + 1
+      if (isMeta(lead.origem))   metaLeadsByDate[d]   = (metaLeadsByDate[d]   ?? 0) + 1
+      if (isGoogle(lead.origem)) googleLeadsByDate[d] = (googleLeadsByDate[d] ?? 0) + 1
     }
     totalMetaLeads   = metaCount   // leads do PERÍODO (mesma janela do stract)
     totalGoogleLeads = googleCount // leads do PERÍODO (mesma janela do stract)
