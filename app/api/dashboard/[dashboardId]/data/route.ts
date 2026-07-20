@@ -208,7 +208,8 @@ function normalizeLeadDate(raw: string): string {
 async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string | null, dateEnd: string | null): Promise<VerticalResult> {
   const metaId    = v.meta_spreadsheet_id   || dash.default_spreadsheet_id
   const googleId  = v.google_spreadsheet_id || dash.default_spreadsheet_id
-  const leadsId   = v.leads_spreadsheet_id  || dash.default_leads_spreadsheet_id || dash.default_spreadsheet_id
+  // Leads nunca usa default_spreadsheet_id (stract) como fallback — só planilha de leads explícita
+  const leadsId   = v.leads_spreadsheet_id || dash.default_leads_spreadsheet_id || null
 
   const pStart = v.periodo_inicio || dateStart
   const pEnd   = v.periodo_fim    || dateEnd
@@ -223,8 +224,8 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   const googleGids      = (v.google_gids ?? []).filter(Boolean)
   const hasMetaConfig   = !!(dash.tem_meta   && v.meta_gid && metaId)
   const hasGoogleConfig = !!(dash.tem_google && googleGids.length > 0 && googleId)
-  // "0" é placeholder de "não configurado" — tratá-lo como falsy para não buscar GID 0 do stract
-  const hasLeadsConfig  = !!(v.leads_gid && v.leads_gid !== '0' && leadsId)
+  // leadsId só é setado se há planilha de leads explícita — GID "0" é válido (primeira aba)
+  const hasLeadsConfig  = !!(v.leads_gid && leadsId)
 
   const [metaRaw, leadsRaw, ...googleRawArrays] = await Promise.all([
     hasMetaConfig   ? fetchCSV(metaId!,   v.meta_gid!)          : Promise.resolve([]),
