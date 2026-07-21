@@ -77,6 +77,7 @@ export interface Vertical {
   meta_pub_url: string | null
   meta_gid: string | null
   meta_tags: string[] | null
+  google_tags: string[] | null
   google_spreadsheet_id: string | null
   google_pub_url: string | null
   google_gids: string[] | null
@@ -149,11 +150,12 @@ export interface VerticalResult {
   leads: LeadsResult | null
   _debug?: {
     spreadsheetId: string | null
+    googleSpreadsheetId: string | null
     leadsSpreadsheetId: string | null
     metaGid: string | null
     metaSpend: number | null
     googleGids: string[] | null
-    googleGidBreakdown: Array<{ gid: string; rows: number; spend: number }> | null
+    googleGidBreakdown: Array<{ gid: string; rows: number; spend: number; excelDateRows?: number }> | null
     leadsGid: string | null
     metaHeaders: string[]
     googleHeaders: string[]
@@ -219,6 +221,7 @@ export interface VerticalFormData {
   temGoogle: boolean
   google_spreadsheet_id: string
   google_gids: string[]
+  google_tags: string[]
   temLeads: boolean
   usarPlanilhaPadraoLeads: boolean
   leads_spreadsheet_id: string

@@ -98,6 +98,22 @@ function normalizeDate(raw: string): string {
 
 function safeDiv(a: number, b: number): number | null { return b > 0 ? a / b : null }
 
+// Detecta células formatadas como data pelo Google Sheets (bug de formato Excel).
+// Ex: custo de R$157 vira "1900-06-05" quando a coluna tem formato "Data" na planilha.
+// Calcula o número serial do Excel (dias desde 30/12/1899) para recuperar o valor real.
+function excelDateToNumber(s: string): number | null {
+  const m = s.match(/^(1899|1900|1901)-(\d{2})-(\d{2})$/)
+  if (!m) return null
+  const y = parseInt(m[1]), mo = parseInt(m[2]), d = parseInt(m[3])
+  if (y === 1899) return 0
+  // Excel trata 1900 como ano bissexto (bug histórico), por isso fevereiro tem 29 dias
+  const dim = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  let serial = 0
+  for (let i = 1; i < mo; i++) serial += dim[i]
+  serial += d
+  return serial > 0 ? serial : 0
+}
+
 async function fetchCSV(spreadsheetId: string, gid: string): Promise<Record<string, string>[]> {
   if (!spreadsheetId || !gid) return []
   const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`
@@ -116,7 +132,11 @@ function parseRows(source: Record<string, string>[]): DailyRow[] {
   console.log('[parseRows] cols resolvidos:', JSON.stringify({ leads: cols.leads, spend: cols.spend, campaignName: cols.campaignName }))
   const num = (row: Record<string, string>, f: string) => {
     const col = cols[f]; if (!col) return 0
-    return parseFloat((row[col] ?? '').replace(/,/g, '.').replace(/[^0-9.-]/g, '')) || 0
+    const raw = (row[col] ?? '').trim()
+    // Coluna formatada como data no Google Sheets (ex: "1900-06-05" = R$157)
+    const excelVal = excelDateToNumber(raw)
+    if (excelVal !== null) return excelVal
+    return parseFloat(raw.replace(/,/g, '.').replace(/[^0-9.-]/g, '')) || 0
   }
   const str = (row: Record<string, string>, f: string) => { const col = cols[f]; return col ? (row[col] ?? '') : '' }
   return source.map(row => ({
@@ -375,11 +395,20 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
     // Processar cada GID individualmente para ter spend/linhas por GID no debug
     const allGoogleFlat: DailyRow[] = []
     for (let i = 0; i < googleGids.length; i++) {
-      console.log(`[GOOGLE][${v.nome}] gid=${googleGids[i]} raw=${googleRawArrays[i]?.length ?? 0}`)
-      const gidParsed = parseRows(googleRawArrays[i] ?? []).filter(r => r.spend > 0)
+      const rawRows = googleRawArrays[i] ?? []
+      console.log(`[GOOGLE][${v.nome}] gid=${googleGids[i]} raw=${rawRows.length}`)
+      let gidParsed = parseRows(rawRows).filter(r => r.spend > 0)
+      if (v.google_tags?.length) {
+        gidParsed = gidParsed.filter(r => v.google_tags!.some(t => r.campaignName.toLowerCase().includes(t.toLowerCase())))
+      }
       const gidFiltered = filterPeriod(gidParsed, pStart, pEnd)
       const gidSpend = gidFiltered.reduce((s, r) => s + r.spend, 0)
-      debugGoogleGidBreakdown.push({ gid: googleGids[i], rows: gidFiltered.length, spend: gidSpend })
+      // Contar células com custo formatado como data (bug do Google Sheets)
+      const spendColName = rawRows.length > 0 ? resolveColumns(Object.keys(rawRows[0])).spend : null
+      const excelDateRows = spendColName
+        ? rawRows.filter(r => /^(1899|1900|1901)-\d{2}-\d{2}$/.test((r[spendColName] ?? '').trim())).length
+        : 0
+      debugGoogleGidBreakdown.push({ gid: googleGids[i], rows: gidFiltered.length, spend: gidSpend, excelDateRows: excelDateRows || undefined })
       allGoogleFlat.push(...gidFiltered)
     }
 
@@ -407,6 +436,7 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
     meta: metaResult, google: googleResult, leads: leadsResult,
     _debug: {
       spreadsheetId:       metaId ?? null,
+      googleSpreadsheetId: googleId ?? null,
       leadsSpreadsheetId:  leadsId ?? null,
       metaGid:             v.meta_gid ?? null,
       metaSpend:           debugMetaSpend,

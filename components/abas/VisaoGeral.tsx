@@ -21,8 +21,8 @@ function DebugGeral({ verticais }: { verticais: VerticalResult[] }) {
   for (const v of verticais) {
     const d = v._debug
     if (!d) continue
-    const sheetMeta = d.spreadsheetId ?? ''
-    const sheetGoogle = d.spreadsheetId ?? ''
+    const sheetMeta   = d.spreadsheetId       ?? ''
+    const sheetGoogle = d.googleSpreadsheetId ?? d.spreadsheetId ?? ''
     if (d.metaGid) {
       const k = `${sheetMeta}::${d.metaGid}`
       gidMap[k] = [...(gidMap[k] ?? []), { vertical: v.nome, tipo: 'Meta' }]
@@ -67,12 +67,14 @@ function DebugGeral({ verticais }: { verticais: VerticalResult[] }) {
           <table className="w-full text-[11px]" style={{ borderCollapse: 'separate', borderSpacing: '0 2px' }}>
             <thead>
               <tr className="text-gray-600">
-                <th className="text-left pr-4 pb-1 font-normal">Vertical</th>
-                <th className="text-left pr-4 pb-1 font-normal">Meta GID</th>
-                <th className="text-left pr-4 pb-1 font-normal">Meta Invest. (período)</th>
-                <th className="text-left pr-4 pb-1 font-normal">Google GIDs</th>
-                <th className="text-left pr-4 pb-1 font-normal">Leads GID</th>
-                <th className="text-left pb-1 font-normal">Planilha (últimos 8 chars)</th>
+                <th className="text-left pr-3 pb-1 font-normal">Vertical</th>
+                <th className="text-left pr-3 pb-1 font-normal">Meta GID</th>
+                <th className="text-left pr-3 pb-1 font-normal">Meta Invest.</th>
+                <th className="text-left pr-3 pb-1 font-normal">Google GIDs</th>
+                <th className="text-left pr-3 pb-1 font-normal">Google Invest.</th>
+                <th className="text-left pr-3 pb-1 font-normal">Leads GID</th>
+                <th className="text-left pr-3 pb-1 font-normal">Stract …8</th>
+                <th className="text-left pb-1 font-normal">Leads …8</th>
               </tr>
             </thead>
             <tbody>
@@ -80,19 +82,23 @@ function DebugGeral({ verticais }: { verticais: VerticalResult[] }) {
                 const d = v._debug
                 if (!d) return (
                   <tr key={v.slug}>
-                    <td className="text-gray-400 pr-4">{v.nome}</td>
-                    <td colSpan={5} className="text-gray-600">(sem dados de debug)</td>
+                    <td className="text-gray-400 pr-3">{v.nome}</td>
+                    <td colSpan={7} className="text-gray-600">(sem dados de debug)</td>
                   </tr>
                 )
                 const intraConflict = !!d.gidConflict
+                const googleSpend = (d.googleGidBreakdown ?? []).reduce((s, g) => s + g.spend, 0)
+                const hasGoogleSpend = (d.googleGidBreakdown ?? []).length > 0
                 return (
                   <tr key={v.slug} style={{ color: intraConflict ? '#f87171' : '#9ca3af' }}>
-                    <td className="pr-4 font-semibold" style={{ color: v.cor }}>{v.nome}</td>
-                    <td className="pr-4">{d.metaGid ?? '—'}</td>
-                    <td className="pr-4">{d.metaSpend != null ? fmtBRLDebug(d.metaSpend) : '—'}</td>
-                    <td className="pr-4">{(d.googleGids ?? []).join(', ') || '—'}</td>
-                    <td className="pr-4">{d.leadsGid ?? '—'}</td>
-                    <td>{SHORT(d.spreadsheetId)}</td>
+                    <td className="pr-3 font-semibold" style={{ color: v.cor }}>{v.nome}</td>
+                    <td className="pr-3">{d.metaGid ?? '—'}</td>
+                    <td className="pr-3">{d.metaSpend != null ? fmtBRLDebug(d.metaSpend) : '—'}</td>
+                    <td className="pr-3">{(d.googleGids ?? []).join(', ') || '—'}</td>
+                    <td className="pr-3">{hasGoogleSpend ? fmtBRLDebug(googleSpend) : '—'}</td>
+                    <td className="pr-3">{d.leadsGid ?? '—'}</td>
+                    <td className="pr-3">{SHORT(d.spreadsheetId)}</td>
+                    <td>{SHORT(d.leadsSpreadsheetId)}</td>
                   </tr>
                 )
               })}

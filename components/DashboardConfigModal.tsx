@@ -21,7 +21,7 @@ function emptyVertical(): VerticalFormData {
   return {
     _key: Math.random().toString(36).slice(2), nome: '', slug: '', cor: CORES[0],
     temMeta: false, meta_spreadsheet_id: '', meta_gid: '', meta_tags: [],
-    temGoogle: false, google_spreadsheet_id: '', google_gids: [''],
+    temGoogle: false, google_spreadsheet_id: '', google_gids: [''], google_tags: [],
     temLeads: false, usarPlanilhaPadraoLeads: true, leads_spreadsheet_id: '', leads_gid: '', leads_substring: '',
     leads_mapeamento: { coluna_vertical: '', coluna_origem: '', coluna_utm_publico: '', coluna_utm_anuncio: '', coluna_data: '', valores_meta: ['facebook', 'meta_ads', 'ads_fb', 'ads_ig', 'meta'], valores_google: ['google', 'trafego_search', 'trafego_pmax', 'pmax'] },
     periodo_inicio: '', periodo_fim: '',
@@ -34,7 +34,7 @@ function verticalToForm(v: Vertical): VerticalFormData {
     temMeta: !!v.meta_gid,
     meta_spreadsheet_id: v.meta_spreadsheet_id ?? '', meta_gid: v.meta_gid ?? '', meta_tags: v.meta_tags ?? [],
     temGoogle: !!(v.google_gids?.length),
-    google_spreadsheet_id: v.google_spreadsheet_id ?? '', google_gids: v.google_gids?.length ? v.google_gids : [''],
+    google_spreadsheet_id: v.google_spreadsheet_id ?? '', google_gids: v.google_gids?.length ? v.google_gids : [''], google_tags: v.google_tags ?? [],
     temLeads: !!v.leads_gid, usarPlanilhaPadraoLeads: !v.leads_spreadsheet_id,
     leads_spreadsheet_id: v.leads_spreadsheet_id ?? '', leads_gid: v.leads_gid ?? '',
     leads_substring: v.leads_substring ?? '',
@@ -122,6 +122,7 @@ function VerticalPanel({ form, onChange, onSave, onCancel, temMeta, temGoogle, h
   const [leadsVerifyMsg, setLeadsVerifyMsg] = useState('')
   const [metaTagInput, setMetaTagInput] = useState('')
   const [googleTagInput, setGoogleTagInput] = useState('')
+  const [googleCampTagInput, setGoogleCampTagInput] = useState('')
 
   const up    = (field: Partial<VerticalFormData>) => onChange({ ...form, ...field })
   const upMap = (field: Partial<LeadsMapeamento>) => onChange({ ...form, leads_mapeamento: { ...form.leads_mapeamento, ...field } })
@@ -239,6 +240,37 @@ function VerticalPanel({ form, onChange, onSave, onCancel, temMeta, temGoogle, h
                   )}
                   <button type="button" onClick={() => up({ google_gids: [...form.google_gids, ''] })}
                     className="text-xs text-brand-600 hover:text-brand-700 font-medium">+ Adicionar GID</button>
+                </div>
+              </Field>
+              <Field label="Tags de filtro (Campaign Name)" helper="Deixe vazio para pegar todas as campanhas dos GIDs. Funciona igual ao Meta — filtra por substring no nome da campanha.">
+                <div className="flex gap-2 mb-2">
+                  <input
+                    value={googleCampTagInput}
+                    onChange={e => setGoogleCampTagInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault()
+                        const t = googleCampTagInput.trim()
+                        if (t && !form.google_tags.includes(t)) up({ google_tags: [...form.google_tags, t] })
+                        setGoogleCampTagInput('')
+                      }
+                    }}
+                    placeholder="Ex: VEICULOS"
+                    className="flex-1 px-3 py-2 border border-edge rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                  />
+                  <button type="button" onClick={() => {
+                    const t = googleCampTagInput.trim()
+                    if (t && !form.google_tags.includes(t)) up({ google_tags: [...form.google_tags, t] })
+                    setGoogleCampTagInput('')
+                  }} className="px-3 py-2 text-xs bg-elevated rounded-lg">+</button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {form.google_tags.map(t => (
+                    <span key={t} className="flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
+                      {t}
+                      <button type="button" onClick={() => up({ google_tags: form.google_tags.filter(x => x !== t) })}>✕</button>
+                    </span>
+                  ))}
                 </div>
               </Field>
             </div>
@@ -551,6 +583,7 @@ export default function DashboardConfigModal({ clienteId, dashboard, verticais: 
           meta_tags: f.temMeta && f.meta_tags.length > 0 ? f.meta_tags : null,
           google_spreadsheet_id:  f.temGoogle ? (f.google_spreadsheet_id || null) : null,
           google_pub_url: null, google_gids: f.temGoogle && f.google_gids.filter(Boolean).length > 0 ? f.google_gids.filter(Boolean) : null,
+          google_tags: f.temGoogle && f.google_tags.length > 0 ? f.google_tags : null,
           leads_spreadsheet_id:  f.temLeads && !f.usarPlanilhaPadraoLeads ? f.leads_spreadsheet_id : null,
           leads_pub_url: null,
           leads_gid: f.temLeads ? (f.leads_gid || null) : null,

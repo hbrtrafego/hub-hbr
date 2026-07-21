@@ -72,9 +72,12 @@ function DebugGoogle({ debug }: { debug: VerticalResult['_debug'] }) {
         <>
           <div className="text-gray-500 mt-1">GIDs lidos (após filtro de período):</div>
           {breakdown.map(g => (
-            <div key={g.gid} className="pl-4 flex gap-2">
+            <div key={g.gid} className="pl-4 flex gap-2 flex-wrap">
               <span className="text-gray-500 shrink-0" style={{ minWidth: 100 }}>GID {g.gid}</span>
-              <span className="text-gray-300">{g.rows} linhas · {fmtBRLDebug(g.spend)}</span>
+              <span className={g.excelDateRows ? 'text-yellow-400' : 'text-gray-300'}>
+                {g.rows} linhas · {fmtBRLDebug(g.spend)}
+                {g.excelDateRows ? ` ⚠️ ${g.excelDateRows} células c/ custo formatado como data — valor convertido de serial Excel` : ''}
+              </span>
             </div>
           ))}
           <DR
@@ -93,7 +96,7 @@ function DebugGoogle({ debug }: { debug: VerticalResult['_debug'] }) {
   )
 }
 
-function DebugLeads({ leads }: { leads: LeadsResult }) {
+function DebugLeads({ leads, debug }: { leads: LeadsResult; debug?: VerticalResult['_debug'] }) {
   const d = leads._debug_leads
   if (!d) return null
 
@@ -104,7 +107,8 @@ function DebugLeads({ leads }: { leads: LeadsResult }) {
 
   return (
     <DebugBlock title="Leads" warn={temSujeira || Object.keys(d.origemBreakdown ?? {}).includes('(vazio)')}>
-      <DR label="GID da planilha de leads" value={leads._debug_leads ? '(ver acima)' : '—'} />
+      <DR label="Planilha de leads (ID)" value={debug?.leadsSpreadsheetId ?? '—'} mono />
+      <DR label="GID da planilha de leads" value={debug?.leadsGid ?? '—'} mono />
       <DR label="Coluna de origem usada" value={d.origemCol || '(não encontrada)'} warn={!d.origemCol} />
       <DR label="Coluna de vertical" value={d.fluxoCol || '(não filtrada)'} />
       <DR label="Substring filtro" value={d.substring || '(sem filtro)'} />
@@ -478,7 +482,7 @@ function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoog
 
 // ── Painel Leads ───────────────────────────────────────────────────────────────
 
-function LeadsPanel({ leads, cor }: { leads: LeadsResult; cor: string }) {
+function LeadsPanel({ leads, cor, debug }: { leads: LeadsResult; cor: string; debug?: VerticalResult['_debug'] }) {
   const { rows, total, por_fonte } = leads
 
   const leadsChartData = [
@@ -515,7 +519,7 @@ function LeadsPanel({ leads, cor }: { leads: LeadsResult; cor: string }) {
       )}
 
       {/* Painel de debug de leads */}
-      <DebugLeads leads={leads} />
+      <DebugLeads leads={leads} debug={debug} />
 
       {/* Tabela de leads */}
       {rows.length > 0 && (
@@ -628,7 +632,7 @@ export default function VerticalView({ nome, cor, meta, google, leads, debug }: 
         />
       )}
 
-      {activeFonte === 'leads' && leads && <LeadsPanel leads={leads} cor={cor} />}
+      {activeFonte === 'leads' && leads && <LeadsPanel leads={leads} cor={cor} debug={debug} />}
     </div>
   )
 }
