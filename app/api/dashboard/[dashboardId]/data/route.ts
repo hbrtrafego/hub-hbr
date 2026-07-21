@@ -387,7 +387,7 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   let googleResult: VerticalResult['google'] = null
   let debugGoogleHeaders: string[] = []
   let debugGoogleRows = 0
-  let debugGoogleGidBreakdown: Array<{ gid: string; rows: number; spend: number }> = []
+  let debugGoogleGidBreakdown: Array<{ gid: string; rows: number; spend: number; excelDateRows?: number }> = []
   if (hasGoogleConfig) {
     debugGoogleHeaders = googleRawArrays.find(a => a.length > 0)
       ? Object.keys(googleRawArrays.find(a => a.length > 0)![0]).slice(0, 8) : []
