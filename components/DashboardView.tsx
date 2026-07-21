@@ -151,6 +151,7 @@ export default function DashboardView({ dashboard, verticais }: Props) {
                 meta={activeResult.meta}
                 google={activeResult.google}
                 leads={activeResult.leads}
+                debug={activeResult._debug}
               />
             </>
           )}

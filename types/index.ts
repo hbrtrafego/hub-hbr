@@ -125,6 +125,19 @@ export interface LeadsResult {
   rows: LeadRow[]
   total: number
   por_fonte: { meta: number; google: number; organico: number }
+  _debug_leads?: {
+    raw: number
+    filtrado_vertical: number
+    filtrado_periodo: number
+    fluxoCol: string
+    origemCol: string
+    substring: string
+    metaCount: number
+    googleCount: number
+    orgCount: number
+    origemBreakdown: Record<string, number>
+    amostras: Array<{ fluxo: string; origem: string; combined: string }>
+  }
 }
 
 export interface VerticalResult {
@@ -138,7 +151,9 @@ export interface VerticalResult {
     spreadsheetId: string | null
     leadsSpreadsheetId: string | null
     metaGid: string | null
+    metaSpend: number | null
     googleGids: string[] | null
+    googleGidBreakdown: Array<{ gid: string; rows: number; spend: number }> | null
     leadsGid: string | null
     metaHeaders: string[]
     googleHeaders: string[]

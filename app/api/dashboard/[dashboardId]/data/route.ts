@@ -304,6 +304,13 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
     totalMetaLeads   = metaCount   // leads do PERÍODO (mesma janela do stract)
     totalGoogleLeads = googleCount // leads do PERÍODO (mesma janela do stract)
 
+    // Distribuição de todos os valores distintos de "Origem do Lead" no período
+    const origemBreakdown: Record<string, number> = {}
+    for (const lead of periodRows) {
+      const o = lead.origem.trim() || '(vazio)'
+      origemBreakdown[o] = (origemBreakdown[o] ?? 0) + 1
+    }
+
     console.log(`[LEADS][${v.nome}] raw=${leadsRaw.length} vertical=${rows.length} periodo=${periodRows.length} meta=${metaCount} google=${googleCount} organico=${orgCount}`)
 
     leadsResult = {
@@ -312,20 +319,22 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
       por_fonte: { meta: metaCount, google: googleCount, organico: orgCount },
       _debug_leads: {
         raw: leadsRaw.length,
-        filtrado_vertical: rows.length,    // sem corte de data (para auditoria de origem)
-        filtrado_periodo:  periodRows.length, // com corte de data
+        filtrado_vertical: rows.length,
+        filtrado_periodo:  periodRows.length,
         fluxoCol, origemCol,
         substring: v.leads_substring ?? '',
         metaCount, googleCount, orgCount,
+        origemBreakdown,
         amostras: periodRows.slice(0, 2).map(r => ({ fluxo: r.nome_fluxo, origem: r.origem, combined: r.source_combined }))
       }
-    } as any
+    }
   }
 
   // ── Meta — parseRows + patch de leads/CPL com dados da planilha ───────────
   let metaResult: VerticalResult['meta'] = null
   let debugMetaHeaders: string[] = []
   let debugMetaRows = 0
+  let debugMetaSpend: number | null = null
   if (hasMetaConfig) {
     debugMetaHeaders = metaRaw.length > 0 ? Object.keys(metaRaw[0]).slice(0, 8) : []
     let rows = parseRows(metaRaw).filter(r => r.spend > 0)
@@ -349,6 +358,7 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
         conversaoLP: safeDiv(totalMetaLeads, strTotals.pageViews),
       }
     }
+    debugMetaSpend = finalTotals.spend
     console.log(`[META][${v.nome}] gid=${v.meta_gid} raw=${metaRaw.length} rows=${rows.length} spend=${finalTotals.spend.toFixed(2)} leads=${finalTotals.leads}`)
     metaResult = { rows: finalRows, totals: finalTotals, byCampaign: groupBy(rows, 'campaignName'), byAdset: groupBy(rows, 'adsetName'), byAd: groupBy(rows, 'adName') }
   }
@@ -357,16 +367,23 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   let googleResult: VerticalResult['google'] = null
   let debugGoogleHeaders: string[] = []
   let debugGoogleRows = 0
+  let debugGoogleGidBreakdown: Array<{ gid: string; rows: number; spend: number }> = []
   if (hasGoogleConfig) {
     debugGoogleHeaders = googleRawArrays.find(a => a.length > 0)
       ? Object.keys(googleRawArrays.find(a => a.length > 0)![0]).slice(0, 8) : []
-    googleRawArrays.forEach((arr, i) => {
-      console.log(`[GOOGLE][${v.nome}] gid=${googleGids[i]} raw=${arr.length}`)
-    })
 
-    let rows = googleRawArrays.flatMap(arr => parseRows(arr)).filter(r => r.spend > 0)
-    rows = filterPeriod(rows, pStart, pEnd)
-    const agg = aggregateByDate(rows)
+    // Processar cada GID individualmente para ter spend/linhas por GID no debug
+    const allGoogleFlat: DailyRow[] = []
+    for (let i = 0; i < googleGids.length; i++) {
+      console.log(`[GOOGLE][${v.nome}] gid=${googleGids[i]} raw=${googleRawArrays[i]?.length ?? 0}`)
+      const gidParsed = parseRows(googleRawArrays[i] ?? []).filter(r => r.spend > 0)
+      const gidFiltered = filterPeriod(gidParsed, pStart, pEnd)
+      const gidSpend = gidFiltered.reduce((s, r) => s + r.spend, 0)
+      debugGoogleGidBreakdown.push({ gid: googleGids[i], rows: gidFiltered.length, spend: gidSpend })
+      allGoogleFlat.push(...gidFiltered)
+    }
+
+    const agg = aggregateByDate(allGoogleFlat)
     debugGoogleRows = agg.length
 
     let finalRows = agg
@@ -381,23 +398,25 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
         conversaoLP: safeDiv(totalGoogleLeads, strTotals.pageViews),
       }
     }
-    console.log(`[GOOGLE][${v.nome}] merged rows=${rows.length} spend=${finalTotals.spend.toFixed(2)} leads=${finalTotals.leads}`)
-    googleResult = { rows: finalRows, totals: finalTotals, byCampaign: groupBy(rows, 'campaignName'), byAdset: groupBy(rows, 'adsetName'), byAd: groupBy(rows, 'adName') }
+    console.log(`[GOOGLE][${v.nome}] merged rows=${allGoogleFlat.length} spend=${finalTotals.spend.toFixed(2)} leads=${finalTotals.leads}`)
+    googleResult = { rows: finalRows, totals: finalTotals, byCampaign: groupBy(allGoogleFlat, 'campaignName'), byAdset: groupBy(allGoogleFlat, 'adsetName'), byAd: groupBy(allGoogleFlat, 'adName') }
   }
 
   return {
     slug: v.slug, nome: v.nome, cor: v.cor,
     meta: metaResult, google: googleResult, leads: leadsResult,
     _debug: {
-      spreadsheetId:      metaId ?? null,
-      leadsSpreadsheetId: leadsId ?? null,
-      metaGid:            v.meta_gid ?? null,
-      googleGids:         v.google_gids ?? null,
-      leadsGid:           v.leads_gid ?? null,
-      metaHeaders:        debugMetaHeaders,
-      googleHeaders:      debugGoogleHeaders,
-      metaRowCount:       debugMetaRows,
-      googleRowCount:     debugGoogleRows,
+      spreadsheetId:       metaId ?? null,
+      leadsSpreadsheetId:  leadsId ?? null,
+      metaGid:             v.meta_gid ?? null,
+      metaSpend:           debugMetaSpend,
+      googleGids:          v.google_gids ?? null,
+      googleGidBreakdown:  debugGoogleGidBreakdown.length > 0 ? debugGoogleGidBreakdown : null,
+      leadsGid:            v.leads_gid ?? null,
+      metaHeaders:         debugMetaHeaders,
+      googleHeaders:       debugGoogleHeaders,
+      metaRowCount:        debugMetaRows,
+      googleRowCount:      debugGoogleRows,
       // Conflito 1: Google usa o mesmo GID do Meta (lê dados Meta como Google)
       // Conflito 2: Google usa o mesmo GID dos Leads
       gidConflict:

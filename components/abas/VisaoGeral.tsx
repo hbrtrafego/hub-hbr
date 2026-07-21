@@ -1,10 +1,115 @@
 'use client'
 
+import { useState } from 'react'
 import { RECHARTS_TOOLTIP } from '@/components/ui/DarkTooltip'
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts'
 import type { Dashboard, VerticalResult, Totals, DailyRow, VendasResult } from '@/types/index'
 import TemporalMetrics from '@/components/abas/TemporalMetrics'
 import VendasPanel from '@/components/abas/VendasPanel'
+
+// ── Painel de debug geral ─────────────────────────────────────────────────────
+
+const fmtBRLDebug = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const SHORT = (id: string | null) => id ? `…${id.slice(-8)}` : '—'
+
+function DebugGeral({ verticais }: { verticais: VerticalResult[] }) {
+  const [open, setOpen] = useState(false)
+
+  // Detecção de GIDs duplicados ENTRE verticais (planilha::gid como chave)
+  type GidUsage = { vertical: string; tipo: 'Meta' | 'Google' }
+  const gidMap: Record<string, GidUsage[]> = {}
+  for (const v of verticais) {
+    const d = v._debug
+    if (!d) continue
+    const sheetMeta = d.spreadsheetId ?? ''
+    const sheetGoogle = d.spreadsheetId ?? ''
+    if (d.metaGid) {
+      const k = `${sheetMeta}::${d.metaGid}`
+      gidMap[k] = [...(gidMap[k] ?? []), { vertical: v.nome, tipo: 'Meta' }]
+    }
+    for (const gid of d.googleGids ?? []) {
+      const k = `${sheetGoogle}::${gid}`
+      gidMap[k] = [...(gidMap[k] ?? []), { vertical: v.nome, tipo: 'Google' }]
+    }
+  }
+  const crossConflicts = Object.entries(gidMap)
+    .filter(([, usages]) => usages.length > 1)
+    .map(([key, usages]) => ({ gid: key.split('::')[1], usages }))
+
+  const hasAnyConflict = crossConflicts.length > 0 || verticais.some(v => v._debug?.gidConflict)
+
+  return (
+    <div className="rounded-xl overflow-hidden border font-mono text-xs"
+      style={{ borderColor: hasAnyConflict ? '#ef4444' : '#374151', backgroundColor: '#0a0f1a' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full px-4 py-2 flex items-center justify-between transition hover:opacity-80"
+        style={{ color: hasAnyConflict ? '#f87171' : '#6b7280' }}>
+        <span>🔍 Debug — Configuração do Dashboard{hasAnyConflict ? ' ⚠️ CONFLITO DETECTADO' : ''}</span>
+        <span className="text-[10px]">{open ? '▲ ocultar' : '▼ mostrar'}</span>
+      </button>
+      {open && (
+        <div className="px-4 pb-4 pt-2 space-y-4 border-t" style={{ borderColor: '#1f2937' }}>
+
+          {/* Conflitos cross-vertical */}
+          {crossConflicts.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-red-400 font-semibold">⚠️ GIDs duplicados entre verticais — dados possivelmente somados 2x:</div>
+              {crossConflicts.map(({ gid, usages }) => (
+                <div key={gid} className="pl-4 text-red-300">
+                  GID {gid} → {usages.map(u => `${u.vertical} (${u.tipo})`).join(' + ')}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Tabela de configuração por vertical */}
+          <table className="w-full text-[11px]" style={{ borderCollapse: 'separate', borderSpacing: '0 2px' }}>
+            <thead>
+              <tr className="text-gray-600">
+                <th className="text-left pr-4 pb-1 font-normal">Vertical</th>
+                <th className="text-left pr-4 pb-1 font-normal">Meta GID</th>
+                <th className="text-left pr-4 pb-1 font-normal">Meta Invest. (período)</th>
+                <th className="text-left pr-4 pb-1 font-normal">Google GIDs</th>
+                <th className="text-left pr-4 pb-1 font-normal">Leads GID</th>
+                <th className="text-left pb-1 font-normal">Planilha (últimos 8 chars)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {verticais.map(v => {
+                const d = v._debug
+                if (!d) return (
+                  <tr key={v.slug}>
+                    <td className="text-gray-400 pr-4">{v.nome}</td>
+                    <td colSpan={5} className="text-gray-600">(sem dados de debug)</td>
+                  </tr>
+                )
+                const intraConflict = !!d.gidConflict
+                return (
+                  <tr key={v.slug} style={{ color: intraConflict ? '#f87171' : '#9ca3af' }}>
+                    <td className="pr-4 font-semibold" style={{ color: v.cor }}>{v.nome}</td>
+                    <td className="pr-4">{d.metaGid ?? '—'}</td>
+                    <td className="pr-4">{d.metaSpend != null ? fmtBRLDebug(d.metaSpend) : '—'}</td>
+                    <td className="pr-4">{(d.googleGids ?? []).join(', ') || '—'}</td>
+                    <td className="pr-4">{d.leadsGid ?? '—'}</td>
+                    <td>{SHORT(d.spreadsheetId)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+
+          {/* Avisos intra-vertical */}
+          {verticais.filter(v => v._debug?.gidConflict).map(v => (
+            <div key={v.slug} className="text-red-400">
+              ⚠️ {v.nome}: {v._debug!.gidConflict}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const fmtBRL = (n: number | null | undefined) =>
   n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -351,6 +456,9 @@ export default function VisaoGeral({ dashboard, verticais, vendas }: Props) {
       {vendas !== undefined && vendas !== null && (
         <VendasPanel vendas={vendas} spendRows={aggRows} totalSpend={totals.spend} />
       )}
+
+      {/* Painel de debug permanente — mostra config + conflitos entre verticais */}
+      <DebugGeral verticais={verticais} />
     </div>
   )
 }

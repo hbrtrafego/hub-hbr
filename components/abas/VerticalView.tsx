@@ -3,8 +3,138 @@
 import { useState } from 'react'
 import { RECHARTS_TOOLTIP } from '@/components/ui/DarkTooltip'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Cell } from 'recharts'
-import type { MetaResult, GoogleResult, LeadsResult, DailyRow, GroupedMetrics } from '@/types/index'
+import type { MetaResult, GoogleResult, LeadsResult, DailyRow, GroupedMetrics, VerticalResult } from '@/types/index'
 import TemporalMetrics from '@/components/abas/TemporalMetrics'
+
+// ── Componente de debug colapsável ────────────────────────────────────────────
+
+const fmtBRLDebug = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+function DebugBlock({ title, warn, children }: { title: string; warn?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-xl overflow-hidden border font-mono text-xs"
+      style={{ borderColor: warn ? '#ef4444' : '#374151', backgroundColor: '#0a0f1a' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full px-4 py-2 flex items-center justify-between transition hover:opacity-80"
+        style={{ color: warn ? '#f87171' : '#6b7280' }}>
+        <span>🔍 Debug — {title}{warn ? ' ⚠️' : ''}</span>
+        <span className="text-[10px]">{open ? '▲ ocultar' : '▼ mostrar'}</span>
+      </button>
+      {open && (
+        <div className="px-4 pb-3 pt-1 space-y-1 border-t" style={{ borderColor: '#1f2937' }}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DR({ label, value, warn, mono }: { label: string; value: string; warn?: boolean; mono?: boolean }) {
+  return (
+    <div className="flex gap-2 leading-relaxed">
+      <span className="text-gray-500 shrink-0" style={{ minWidth: 180 }}>{label}</span>
+      <span className={`${warn ? 'text-red-400' : 'text-gray-300'} ${mono ? 'font-mono' : ''} break-all`}>{value}</span>
+    </div>
+  )
+}
+
+function DebugMeta({ debug }: { debug: VerticalResult['_debug'] }) {
+  if (!debug) return null
+  const hasConflict = !!debug.gidConflict
+  return (
+    <DebugBlock title="Meta Ads" warn={hasConflict}>
+      <DR label="Planilha (ID)" value={debug.spreadsheetId ?? '—'} mono />
+      <DR label="GID" value={debug.metaGid ?? '—'} mono />
+      <DR label="Linhas lidas (período)" value={String(debug.metaRowCount)} />
+      <DR
+        label="Investimento calculado"
+        value={debug.metaSpend != null ? fmtBRLDebug(debug.metaSpend) + ' (deve bater com o card acima)' : '—'}
+      />
+      {hasConflict && <DR label="CONFLITO" value={debug.gidConflict!} warn />}
+      {debug.metaHeaders.length > 0 && (
+        <DR label="Colunas detectadas" value={debug.metaHeaders.join(', ')} />
+      )}
+    </DebugBlock>
+  )
+}
+
+function DebugGoogle({ debug }: { debug: VerticalResult['_debug'] }) {
+  if (!debug) return null
+  const hasConflict = !!debug.gidConflict
+  const breakdown = debug.googleGidBreakdown ?? []
+  const totalSpend = breakdown.reduce((s, g) => s + g.spend, 0)
+  return (
+    <DebugBlock title="Google Ads" warn={hasConflict}>
+      <DR label="Planilha (ID)" value={debug.spreadsheetId ?? '—'} mono />
+      {breakdown.length > 0 ? (
+        <>
+          <div className="text-gray-500 mt-1">GIDs lidos (após filtro de período):</div>
+          {breakdown.map(g => (
+            <div key={g.gid} className="pl-4 flex gap-2">
+              <span className="text-gray-500 shrink-0" style={{ minWidth: 100 }}>GID {g.gid}</span>
+              <span className="text-gray-300">{g.rows} linhas · {fmtBRLDebug(g.spend)}</span>
+            </div>
+          ))}
+          <DR
+            label="TOTAL combinado"
+            value={`${debug.googleRowCount} dias após agregação · ${fmtBRLDebug(totalSpend)} (deve bater com o card acima)`}
+          />
+        </>
+      ) : (
+        <DR label="GIDs" value={(debug.googleGids ?? []).join(', ') || '—'} mono />
+      )}
+      {hasConflict && <DR label="CONFLITO" value={debug.gidConflict!} warn />}
+      {debug.googleHeaders.length > 0 && (
+        <DR label="Colunas detectadas" value={debug.googleHeaders.join(', ')} />
+      )}
+    </DebugBlock>
+  )
+}
+
+function DebugLeads({ leads }: { leads: LeadsResult }) {
+  const d = leads._debug_leads
+  if (!d) return null
+
+  const ORIGENS_CONHECIDAS = /meta|facebook|instagram|ads_fb|ads_ig|google|pmax|search|trafego_search|trafego_pmax|organic|organico/i
+  const temSujeira = Object.keys(d.origemBreakdown ?? {}).some(
+    o => o !== '(vazio)' && !ORIGENS_CONHECIDAS.test(o)
+  )
+
+  return (
+    <DebugBlock title="Leads" warn={temSujeira || Object.keys(d.origemBreakdown ?? {}).includes('(vazio)')}>
+      <DR label="GID da planilha de leads" value={leads._debug_leads ? '(ver acima)' : '—'} />
+      <DR label="Coluna de origem usada" value={d.origemCol || '(não encontrada)'} warn={!d.origemCol} />
+      <DR label="Coluna de vertical" value={d.fluxoCol || '(não filtrada)'} />
+      <DR label="Substring filtro" value={d.substring || '(sem filtro)'} />
+      <div className="border-t border-gray-800 my-1.5" />
+      <DR label="Linhas brutas na planilha" value={String(d.raw)} />
+      <DR label="Após filtro de vertical" value={String(d.filtrado_vertical)} />
+      <DR label="Após filtro de período" value={String(d.filtrado_periodo) + ' (base para os contadores abaixo)'} />
+      <div className="border-t border-gray-800 my-1.5" />
+      <div className="text-gray-500">Distribuição por &quot;Origem do Lead&quot; (período):</div>
+      {Object.entries(d.origemBreakdown ?? {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([origem, count]) => {
+          const isVazio = origem === '(vazio)'
+          const isDesconhecido = !isVazio && !ORIGENS_CONHECIDAS.test(origem)
+          return (
+            <div key={origem} className="pl-4 flex gap-2">
+              <span className="shrink-0" style={{ minWidth: 200, color: isVazio || isDesconhecido ? '#f87171' : '#6b7280' }}>
+                {origem}{isVazio ? ' ⚠️ vazio' : isDesconhecido ? ' ⚠️ desconhecido' : ''}
+              </span>
+              <span className="text-gray-300">{count}</span>
+            </div>
+          )
+        })
+      }
+      {Object.keys(d.origemBreakdown ?? {}).length === 0 && (
+        <div className="pl-4 text-gray-600">— nenhum lead no período —</div>
+      )}
+    </DebugBlock>
+  )
+}
 
 const fmtBRL = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fmtNum = (n: number | null | undefined) => n == null ? '—' : Math.round(n).toLocaleString('pt-BR')
@@ -263,7 +393,7 @@ function DailyTable({ rows }: { rows: DailyRow[] }) {
 
 // ── Painel Meta Ads / Google Ads ───────────────────────────────────────────────
 
-function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoogle }: {
+function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoogle, debug }: {
   rows: DailyRow[]
   totals: MetaResult['totals']
   byCampaign: GroupedMetrics[]
@@ -271,6 +401,7 @@ function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoog
   byAd: GroupedMetrics[]
   cor: string
   isGoogle?: boolean
+  debug?: VerticalResult['_debug']
 }) {
   const chartData = rows.map(r => ({
     date: r.date.slice(5),
@@ -338,6 +469,9 @@ function PerformancePanel({ rows, totals, byCampaign, byGroup, byAd, cor, isGoog
         cor={cor}
         isGoogle={isGoogle}
       />
+
+      {/* Painel de debug */}
+      {isGoogle ? <DebugGoogle debug={debug} /> : <DebugMeta debug={debug} />}
     </div>
   )
 }
@@ -379,6 +513,9 @@ function LeadsPanel({ leads, cor }: { leads: LeadsResult; cor: string }) {
           </ResponsiveContainer>
         </div>
       )}
+
+      {/* Painel de debug de leads */}
+      <DebugLeads leads={leads} />
 
       {/* Tabela de leads */}
       {rows.length > 0 && (
@@ -435,9 +572,10 @@ interface Props {
   meta: MetaResult | null
   google: GoogleResult | null
   leads: LeadsResult | null
+  debug?: VerticalResult['_debug']
 }
 
-export default function VerticalView({ nome, cor, meta, google, leads }: Props) {
+export default function VerticalView({ nome, cor, meta, google, leads, debug }: Props) {
   const fontes: Array<{ id: string; label: string }> = []
   if (meta)   fontes.push({ id: 'meta',   label: 'Meta Ads' })
   if (google) fontes.push({ id: 'google', label: 'Google Ads' })
@@ -473,6 +611,7 @@ export default function VerticalView({ nome, cor, meta, google, leads }: Props) 
           byAd={meta.byAd}
           cor={cor}
           isGoogle={false}
+          debug={debug}
         />
       )}
 
@@ -485,6 +624,7 @@ export default function VerticalView({ nome, cor, meta, google, leads }: Props) 
           byAd={google.byAd}
           cor={cor}
           isGoogle={true}
+          debug={debug}
         />
       )}
 
