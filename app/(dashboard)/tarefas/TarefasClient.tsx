@@ -6,10 +6,11 @@ import type { Tarefa, MembroEquipe, TarefaStatus } from '@/types/tarefas'
 import type { Cliente } from '@/types/database'
 import { COR_AREA, COR_PRIORIDADE } from '@/types/tarefas'
 import FilterDropdown from '@/components/ui/FilterDropdown'
-import KanbanView  from './KanbanView'
-import ListaView   from './ListaView'
-import TarefaModal from './TarefaModal'
-import MembrosModal from './MembrosModal'
+import KanbanView      from './KanbanView'
+import ListaView       from './ListaView'
+import ConcluídasView  from './ConcluídasView'
+import TarefaModal     from './TarefaModal'
+import MembrosModal    from './MembrosModal'
 
 interface Props {
   initialTarefas: Tarefa[]
@@ -34,16 +35,18 @@ function toggleArr(arr: string[], val: string): string[] {
 }
 
 export default function TarefasClient({ initialTarefas, initialMembros, clientes }: Props) {
-  const [tarefas,    setTarefas]    = useState<Tarefa[]>(initialTarefas)
-  const [membros,    setMembros]    = useState<MembroEquipe[]>(initialMembros)
-  const [view,       setView]       = useState<'kanban' | 'lista'>('kanban')
-  const [filters,    setFilters]    = useState<Filters>(emptyFilters)
-  const [modal,      setModal]      = useState<{ open: boolean; tarefa?: Tarefa | null; defaultStatus?: TarefaStatus }>({ open: false })
+  const [tarefas,     setTarefas]     = useState<Tarefa[]>(initialTarefas)
+  const [membros,     setMembros]     = useState<MembroEquipe[]>(initialMembros)
+  const [section,     setSection]     = useState<'tarefas' | 'concluidas'>('tarefas')
+  const [view,        setView]        = useState<'kanban' | 'lista'>('kanban')
+  const [filters,     setFilters]     = useState<Filters>(emptyFilters)
+  const [modal,       setModal]       = useState<{ open: boolean; tarefa?: Tarefa | null; defaultStatus?: TarefaStatus }>({ open: false })
   const [membrosOpen, setMembrosOpen] = useState(false)
 
-  // ── Filtered tarefas (shared between Kanban and Lista) ────────────────────
+  // ── Tarefas ativas (não arquivadas) ───────────────────────────────────────
 
   const filtered = useMemo(() => tarefas.filter(t => {
+    if (t.archived) return false
     if (filters.areas.length        && !filters.areas.includes(t.area ?? ''))        return false
     if (filters.prioridades.length  && !filters.prioridades.includes(t.prioridade))  return false
     if (filters.clienteId           && t.cliente_id !== filters.clienteId)           return false
@@ -52,7 +55,11 @@ export default function TarefasClient({ initialTarefas, initialMembros, clientes
     return true
   }), [tarefas, filters])
 
-  const totalAberta = tarefas.filter(t => t.status !== 'Concluído').length
+  const concluidas = useMemo(() =>
+    tarefas.filter(t => t.archived).sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? ''))
+  , [tarefas])
+
+  const totalAberta = tarefas.filter(t => !t.archived).length
 
   function handleSaved(t: Tarefa) {
     setTarefas(prev => prev.some(p => p.id === t.id) ? prev.map(p => p.id === t.id ? t : p) : [...prev, t])
@@ -64,15 +71,41 @@ export default function TarefasClient({ initialTarefas, initialMembros, clientes
     setModal({ open: false })
   }
 
+  function handleReopen(t: Tarefa) {
+    setTarefas(prev => prev.map(p => p.id === t.id ? t : p))
+  }
+
+  function handleDeletedFinal(id: string) {
+    setTarefas(prev => prev.filter(t => t.id !== id))
+  }
+
   const hasFilters = filters.areas.length || filters.prioridades.length || filters.clienteId || filters.responsaveis.length || filters.busca
 
   return (
     <div className="px-6 py-6">
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between mb-5">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Tarefas</h1>
-          <p className="text-sm text-faint mt-0.5">{totalAberta} em aberto · {tarefas.length} total</p>
+        <div className="flex items-center gap-4">
+          <div>
+            <h1 className="text-xl font-semibold text-ink">Tarefas</h1>
+            <p className="text-sm text-faint mt-0.5">{totalAberta} em aberto · {concluidas.length} concluídas</p>
+          </div>
+          {/* Tabs */}
+          <div className="flex border border-edge rounded-lg overflow-hidden ml-2">
+            <button onClick={() => setSection('tarefas')}
+              className={`px-4 py-2 text-sm font-medium transition ${section === 'tarefas' ? 'bg-gray-900 text-white' : 'bg-card text-faint hover:bg-elevated'}`}>
+              Tarefas
+            </button>
+            <button onClick={() => setSection('concluidas')}
+              className={`px-4 py-2 text-sm font-medium transition flex items-center gap-1.5 ${section === 'concluidas' ? 'bg-gray-900 text-white' : 'bg-card text-faint hover:bg-elevated'}`}>
+              Concluídas
+              {concluidas.length > 0 && (
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${section === 'concluidas' ? 'bg-white/20 text-white' : 'bg-elevated text-faint'}`}>
+                  {concluidas.length}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {/* Gerenciar equipe */}
@@ -82,31 +115,33 @@ export default function TarefasClient({ initialTarefas, initialMembros, clientes
             Equipe
           </button>
 
-          {/* View toggle */}
-          <div className="flex border border-edge rounded-lg overflow-hidden">
-            {(['kanban','lista'] as const).map(v => (
-              <button key={v} onClick={() => setView(v)}
-                className={`px-3 py-2 text-sm font-medium transition ${view === v ? 'bg-gray-900 text-white' : 'bg-card text-faint hover:bg-elevated'}`}>
-                {v === 'kanban' ? (
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
-                ) : (
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
-                )}
-              </button>
-            ))}
-          </div>
+          {section === 'tarefas' && (<>
+            {/* View toggle */}
+            <div className="flex border border-edge rounded-lg overflow-hidden">
+              {(['kanban','lista'] as const).map(v => (
+                <button key={v} onClick={() => setView(v)}
+                  className={`px-3 py-2 text-sm font-medium transition ${view === v ? 'bg-gray-900 text-white' : 'bg-card text-faint hover:bg-elevated'}`}>
+                  {v === 'kanban' ? (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+                  ) : (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
+                  )}
+                </button>
+              ))}
+            </div>
 
-          {/* Nova tarefa */}
-          <button onClick={() => setModal({ open: true, tarefa: null, defaultStatus: 'A Fazer' })}
-            className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-            Nova tarefa
-          </button>
+            {/* Nova tarefa */}
+            <button onClick={() => setModal({ open: true, tarefa: null, defaultStatus: 'A Fazer' })}
+              className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+              Nova tarefa
+            </button>
+          </>)}
         </div>
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      {/* ── Filters (apenas na aba Tarefas) ─────────────────────────────────── */}
+      {section === 'tarefas' && <div className="flex flex-wrap items-center gap-2 mb-5">
         {/* Busca */}
         <input
           value={filters.busca}
@@ -171,10 +206,10 @@ export default function TarefasClient({ initialTarefas, initialMembros, clientes
             Limpar filtros
           </button>
         )}
-      </div>
+      </div>}
 
       {/* ── Views ───────────────────────────────────────────────────────────── */}
-      {view === 'kanban' ? (
+      {section === 'tarefas' && (view === 'kanban' ? (
         <KanbanView
           tarefas={filtered}
           membros={membros}
@@ -190,6 +225,16 @@ export default function TarefasClient({ initialTarefas, initialMembros, clientes
           clientes={clientes as any[]}
           onOpenTask={t => setModal({ open: true, tarefa: t })}
           onTasksChange={setTarefas}
+        />
+      ))}
+
+      {section === 'concluidas' && (
+        <ConcluídasView
+          tarefas={concluidas}
+          membros={membros}
+          clientes={clientes as any[]}
+          onReopen={handleReopen}
+          onDelete={handleDeletedFinal}
         />
       )}
 

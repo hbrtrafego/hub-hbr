@@ -76,9 +76,16 @@ export default function KanbanView({ tarefas, membros, clientes, onOpenTask, onN
     const tarefa = tarefas.find(t => t.id === draggingId)
     if (!tarefa || tarefa.status === status) { setDraggingId(null); setDragOverCol(null); return }
 
+    const now = new Date().toISOString()
     const update: Partial<Tarefa> = { status }
-    if (status === 'Concluído' && !tarefa.data_conclusao) update.data_conclusao = new Date().toISOString()
-    if (status !== 'Concluído') update.data_conclusao = null
+
+    if (status === 'Concluído') {
+      update.archived     = true
+      update.archived_at  = now
+      update.data_conclusao = tarefa.data_conclusao ?? now
+    } else {
+      update.data_conclusao = null
+    }
 
     await (supabase.from('tarefas') as any).update(update).eq('id', draggingId)
     onTasksChange(tarefas.map(t => t.id === draggingId ? { ...t, ...update } : t))

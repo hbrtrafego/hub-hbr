@@ -29,12 +29,23 @@ interface Props {
   verticais: Vertical[]
 }
 
+function fmtLocal(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+}
+
+function defaultRange7d() {
+  const today = new Date()
+  const e = new Date(today); e.setDate(e.getDate() - 1)
+  const s = new Date(today); s.setDate(s.getDate() - 7)
+  return { inicio: fmtLocal(s), fim: fmtLocal(e) }
+}
+
 export default function DashboardView({ dashboard, verticais }: Props) {
   const tabs        = buildTabs(dashboard, verticais)
   const [activeTab, setActiveTab] = useState(tabs[0]?.id ?? 'visao-geral')
   const [periodo, setPeriodo]     = useState<Periodo>('7d')
-  const [inicio, setInicio]       = useState('')
-  const [fim, setFim]             = useState('')
+  const [inicio, setInicio]       = useState(() => defaultRange7d().inicio)
+  const [fim, setFim]             = useState(() => defaultRange7d().fim)
 
   const [data, setData]           = useState<DashboardDataResponse | null>(null)
   const [dataComp, setDataComp]   = useState<DashboardDataResponse | null>(null)
@@ -43,18 +54,30 @@ export default function DashboardView({ dashboard, verticais }: Props) {
 
   const cache = useRef<Record<string, DashboardDataResponse>>({})
 
-  function periodoKey(p: Periodo, i: string, f: string): string {
-    return p === 'custom' ? `custom-${i}-${f}` : p
+  function selecionarPeriodo(p: Periodo) {
+    const today = new Date()
+    if (p === '7d') {
+      const e = new Date(today); e.setDate(e.getDate() - 1)
+      const s = new Date(today); s.setDate(s.getDate() - 7)
+      setInicio(fmtLocal(s)); setFim(fmtLocal(e))
+    } else if (p === '30d') {
+      const e = new Date(today); e.setDate(e.getDate() - 1)
+      const s = new Date(today); s.setDate(s.getDate() - 30)
+      setInicio(fmtLocal(s)); setFim(fmtLocal(e))
+    } else if (p === 'all') {
+      setInicio(''); setFim('')
+    }
+    setPeriodo(p)
   }
 
   const fetchMain = useCallback(async (p: Periodo, i: string, f: string) => {
-    const key = periodoKey(p, i, f)
+    const key = (i && f) ? `${p}-${i}-${f}` : p
     if (cache.current[key]) { setData(cache.current[key]); return }
 
     setLoading(true); setError('')
     try {
       const params = new URLSearchParams({ periodo: p })
-      if (p === 'custom' && i && f) { params.set('inicio', i); params.set('fim', f) }
+      if (i && f) { params.set('inicio', i); params.set('fim', f) }
       const res = await fetch(`/api/dashboard/${dashboard.id}/data?${params}`)
       if (!res.ok) throw new Error('Erro ao carregar dados')
       const json: DashboardDataResponse = await res.json()
@@ -86,7 +109,7 @@ export default function DashboardView({ dashboard, verticais }: Props) {
       {/* Period filter */}
       <div className="flex flex-wrap items-center gap-2">
         {PERIODOS.map(p => (
-          <button key={p.key} onClick={() => setPeriodo(p.key)}
+          <button key={p.key} onClick={() => selecionarPeriodo(p.key)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition border ${periodo === p.key ? 'text-white border-transparent' : 'bg-card text-dim border-edge-strong hover:border-gray-400'}`}
             style={periodo === p.key ? { backgroundColor: activeVertical?.cor ?? '#ea580c' } : {}}>
             {p.label}

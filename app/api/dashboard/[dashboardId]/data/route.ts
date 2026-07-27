@@ -93,7 +93,7 @@ function normalizeDate(raw: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
   const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
   if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
-  return s
+  return ''
 }
 
 function safeDiv(a: number, b: number): number | null { return b > 0 ? a / b : null }
@@ -231,8 +231,8 @@ async function fetchVerticalData(v: Vertical, dash: Dashboard, dateStart: string
   // Leads nunca usa default_spreadsheet_id (stract) como fallback — só planilha de leads explícita
   const leadsId   = v.leads_spreadsheet_id || dash.default_leads_spreadsheet_id || null
 
-  const pStart = v.periodo_inicio || dateStart
-  const pEnd   = v.periodo_fim    || dateEnd
+  const pStart = dateStart || v.periodo_inicio
+  const pEnd   = dateEnd   || v.periodo_fim
 
   // ── Classificadores de fonte (usados em Leads e para patch de Meta/Google) ──
   const map = v.leads_mapeamento as Record<string, any> | null
@@ -564,14 +564,11 @@ export async function GET(req: NextRequest, { params }: { params: { dashboardId:
     const inicioParam  = searchParams.get('inicio')
     const fimParam     = searchParams.get('fim')
 
-    const fmt = (d: Date) => d.toISOString().slice(0, 10)
-    const today = new Date()
     let dateStart: string | null = null
     let dateEnd:   string | null = null
 
-    if (periodo === '7d')  { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 6);  dateStart = fmt(s) }
-    if (periodo === '30d') { dateEnd = fmt(today); const s = new Date(today); s.setDate(s.getDate() - 29); dateStart = fmt(s) }
-    if (periodo === 'custom' && inicioParam && fimParam) { dateStart = inicioParam; dateEnd = fimParam }
+    // Frontend sempre envia inicio/fim calculados no browser (fuso correto do usuário)
+    if (inicioParam && fimParam) { dateStart = inicioParam; dateEnd = fimParam }
 
     const supabase = createServerClient()
     const [dashRes, vertsRes] = await Promise.all([

@@ -56,6 +56,8 @@ export interface Tarefa {
   data_criacao:   string
   data_conclusao: string | null
   ordem:          number
+  archived:       boolean
+  archived_at:    string | null     // ISO timestamp
 }
 
 // TODO V2: comentarios, notificacoes, anexos, visualizacao calendario
