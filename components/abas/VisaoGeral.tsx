@@ -187,6 +187,8 @@ export default function VisaoGeral({ dashboard, verticais, vendas }: Props) {
   const totalOrganico   = verticais.reduce((s, v) => s + (v.leads?.por_fonte.organico ?? 0), 0)
   const totalLeadsGeral = totals.leads + totalOrganico
   const cplGeral        = totalLeadsGeral > 0 ? totals.spend / totalLeadsGeral : null
+  const leadsPagos      = totals.leads
+  const cplPago         = leadsPagos > 0 ? totals.spend / leadsPagos : null
 
   // Chart data: one bar per date, stacked by vertical
   const allDates = Array.from(new Set(
@@ -234,13 +236,16 @@ export default function VisaoGeral({ dashboard, verticais, vendas }: Props) {
   return (
     <div className="space-y-6">
       {/* KPI linha 1 — totais */}
-      <div className={`grid gap-4 ${hasLeadsData ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-4 ${hasLeadsData ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-3'}`}>
         <KpiBox label="Invest. Total"     value={fmtBRL(totals.spend)} />
         <KpiBox label="Leads Total"       value={fmtNum(totalLeadsGeral)} />
         {hasLeadsData && (
           <KpiBox label="Leads Orgânicos" value={fmtNum(totalOrganico)} />
         )}
         <KpiBox label="CPL Geral"         value={fmtBRL(cplGeral)} />
+        {hasLeadsData && (
+          <KpiBox label="CPL Pago"        value={fmtBRL(cplPago)} />
+        )}
       </div>
 
       {/* KPI linha 2 — por plataforma */}
